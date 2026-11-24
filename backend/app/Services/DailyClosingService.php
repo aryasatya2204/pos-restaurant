@@ -22,10 +22,13 @@ class DailyClosingService
     {
         $targetDate = $date ?? now()->subDay()->toDateString(); // Default H-1
         
-        $openSummaries = TenantDailySummary::where('summary_date', $targetDate)
-            ->where('status', 'OPEN')
-            ->get();
-
+        $query = TenantDailySummary::where('status', 'OPEN');
+        if ($date) {
+            $query->where('summary_date', $date);
+        } else {
+            $query->where('summary_date', '<=', $targetDate);
+        }
+        $openSummaries = $query->get();
         $processedCount = 0;
         $totalAmountTransferred = 0.00;
 

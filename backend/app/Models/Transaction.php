@@ -15,9 +15,12 @@ class Transaction extends Model
     protected $fillable = [
         'transaction_no',
         'cashier_id',
+        'table_number',
+        'customer_name',
         'transaction_date',
         'total_amount',
         'status',
+        'payment_status',
         'idempotency_key',
     ];
 

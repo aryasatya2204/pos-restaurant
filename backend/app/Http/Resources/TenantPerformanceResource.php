@@ -13,10 +13,13 @@ class TenantPerformanceResource extends JsonResource
             'tenant_id' => $this['tenant_id'],
             'tenant_name' => $this['tenant_name'],
             'summary_date' => $this['summary_date'],
-            'gross_revenue' => (float) $this['gross_revenue'], // Omset
-            'total_purchase' => (float) $this['total_purchase'], // Hak Tenant
+            'period_type' => $this['period_type'] ?? 'DAILY',
+            'income_basis' => $this['income_basis'] ?? 'TENANT_SHARE',
+            'gross_revenue' => (float) $this['gross_revenue'], // Omset Harian
+            'total_purchase' => (float) $this['total_purchase'], // Hak Tenant Harian
             'total_deduction' => (float) $this['total_deduction'], // Potongan Tambahan
             'net_tenant_income' => (float) $this['net_tenant_income'], // Penghasilan Bersih
+            'target_realization' => (float) ($this['target_realization'] ?? $this['total_purchase']),
             'target_amount' => (float) $this['target_amount'],
             'achievement_percentage' => (float) $this['achievement_percentage'],
             'performance_label' => $this['performance_label'],

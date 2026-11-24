@@ -14,8 +14,11 @@ class TransactionResource extends JsonResource
             'transaction_no' => $this->transaction_no,
             'transaction_date' => $this->transaction_date?->toIso8601String(),
             'cashier_name' => $this->cashier ? $this->cashier->name : null,
+            'table_number' => $this->table_number,                     
+            'customer_name' => $this->customer_name,                 
             'total_amount' => (float) $this->total_amount,
             'status' => $this->status,
+            'payment_status' => $this->payment_status ?? 'PAID',       
             'payment' => $this->payment ? [
                 'method' => $this->payment->method,
                 'amount' => (float) $this->payment->amount,

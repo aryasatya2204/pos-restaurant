@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Transaction\StoreTransactionRequest;
 use App\Http\Resources\TransactionResource;
 use App\Services\TransactionService;
+use App\Models\Transaction;
+use App\Models\TransactionDetail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -36,6 +38,16 @@ class TransactionController extends Controller
         ], 201);
     }
 
+    public function index(Request $request): JsonResponse
+    {
+        $transactions = \App\Models\Transaction::with(['details.tenant', 'payment', 'cashier'])
+            ->orderByDesc('transaction_date')
+            ->limit(100)
+            ->get();
+
+        return response()->json(['data' => TransactionResource::collection($transactions)]);
+    }
+
     public function show(Request $request, int $id): JsonResponse
     {
         /** @var User $user */
@@ -49,5 +61,62 @@ class TransactionController extends Controller
         return response()->json([
             'data' => new TransactionResource($transaction)
         ], 200);
+    }
+
+    public function unpaid(): JsonResponse
+    {
+        $orders = Transaction::with(['details.tenant'])
+            ->where('payment_status', 'UNPAID')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return response()->json(['data' => TransactionResource::collection($orders)]);
+    }
+
+    public function addItems(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.order_type' => 'nullable|in:DINE_IN,TAKEAWAY',
+        ]);
+
+        $transaction = $this->transactionService->appendItemsToUnpaidTransaction($id, $validated['items']);
+        return response()->json(['data' => new TransactionResource($transaction)]);
+    }
+
+    public function pay(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'method' => 'required|string|in:TUNAI,DEBIT_KREDIT_EDC,QRIS_MANUAL',
+            'amount_received' => 'nullable|numeric|min:0',
+            'note' => 'nullable|string',
+        ]);
+
+        $transaction = $this->transactionService->settleUnpaidTransaction($id, $validated);
+        return response()->json(['data' => new TransactionResource($transaction)]);
+    }
+
+    public function tenantOrders(): JsonResponse
+    {
+        $tenantId = auth('api')->user()->tenant_id;
+        $items = TransactionDetail::with(['transaction:id,transaction_no,table_number,customer_name,payment_status,created_at'])
+            ->where('tenant_id', $tenantId)
+            ->orderByRaw("CASE WHEN delivery_status = 'PENDING' THEN 0 ELSE 1 END")
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get();
+
+        return response()->json(['data' => $items]);
+    }
+
+    public function markAsDelivered(int $detailId): JsonResponse
+    {
+        $tenantId = auth('api')->user()->tenant_id;
+        $detail = TransactionDetail::where('tenant_id', $tenantId)->findOrFail($detailId);
+        $detail->update(['delivery_status' => 'DELIVERED']);
+
+        return response()->json(['data' => $detail]);
     }
 }

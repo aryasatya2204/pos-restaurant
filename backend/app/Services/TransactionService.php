@@ -50,7 +50,7 @@ class TransactionService
             foreach ($data['items'] as $item) {
                 /** @var Product $product */
                 $product = Product::where('is_active', true)->find($item['product_id']);
-                
+
                 if (!$product) {
                     throw ValidationException::withMessages([
                         'items' => ["Produk ID {$item['product_id']} tidak ditemukan atau tidak aktif."]
@@ -89,6 +89,8 @@ class TransactionService
                     'hpp_snap' => $product->hpp,
                     'tenant_share_rate_snap' => $rate,
                     'quantity' => $item['quantity'],
+                    'order_type' => $item['order_type'] ?? 'DINE_IN',
+                    'delivery_status' => 'PENDING',
                     'subtotal' => $split['subtotal'],
                     'tenant_share_amount' => $split['tenant_share_amount'],
                     'restaurant_share_amount' => $split['restaurant_share_amount'],
@@ -114,12 +116,17 @@ class TransactionService
             }
 
             // 4. Simpan Header Transaksi
+            $isUnpaid = ($data['payment_status'] ?? 'PAID') === 'UNPAID';
+
             $transaction = Transaction::create([
                 'transaction_no' => $transactionNo,
                 'cashier_id' => $cashierId,
+                'table_number' => $data['table_number'] ?? null,
+                'customer_name' => $data['customer_name'] ?? null,
                 'transaction_date' => $now,
                 'total_amount' => $totalTransactionAmount,
-                'status' => 'COMPLETED',
+                'status' => $isUnpaid ? 'OPEN' : 'COMPLETED',
+                'payment_status' => $isUnpaid ? 'UNPAID' : 'PAID',
                 'idempotency_key' => $idempotencyKey,
             ]);
 
@@ -130,56 +137,58 @@ class TransactionService
             TransactionDetail::insert($preparedDetails);
 
             // 6. Simpan Payment Data
-            $paymentData = $data['payment'];
-            $amountReceived = isset($paymentData['amount_received']) ? (float)$paymentData['amount_received'] : $totalTransactionAmount;
-            $changeAmount = max(0.00, $amountReceived - $totalTransactionAmount);
+            if (!$isUnpaid) {
+                $paymentData = $data['payment'];
+                $amountReceived = isset($paymentData['amount_received']) ? (float)$paymentData['amount_received'] : $totalTransactionAmount;
+                $changeAmount = max(0.00, $amountReceived - $totalTransactionAmount);
 
-            Payment::create([
-                'transaction_id' => $transaction->id,
-                'method' => $paymentData['method'],
-                'amount' => $totalTransactionAmount,
-                'amount_received' => $amountReceived,
-                'change_amount' => $changeAmount,
-                'note' => $paymentData['note'] ?? null,
-            ]);
+                Payment::create([
+                    'transaction_id' => $transaction->id,
+                    'method' => $paymentData['method'],
+                    'amount' => $totalTransactionAmount,
+                    'amount_received' => $amountReceived,
+                    'change_amount' => $changeAmount,
+                    'note' => $paymentData['note'] ?? null,
+                ]);
 
-            // 7. Simpan Restaurant Revenue Ledger
-            $totalRestaurantShare = array_sum(array_column($preparedDetails, 'restaurant_share_amount'));
-            RestaurantRevenue::create([
-                'transaction_id' => $transaction->id,
-                'source_type' => 'TRANSACTION_SPLIT',
-                'amount' => $totalRestaurantShare,
-            ]);
+                // 7. Simpan Restaurant Revenue Ledger
+                $totalRestaurantShare = array_sum(array_column($preparedDetails, 'restaurant_share_amount'));
+                RestaurantRevenue::create([
+                    'transaction_id' => $transaction->id,
+                    'source_type' => 'TRANSACTION_SPLIT',
+                    'amount' => $totalRestaurantShare,
+                ]);
 
-            // 8. Upsert Atomik Tenant Daily Summaries
-            foreach ($tenantDailySummaries as $tenantId => $sumData) {
-                DB::table('tenant_daily_summaries')->upsert(
-                    [
+                // 8. Upsert Atomik Tenant Daily Summaries
+                foreach ($tenantDailySummaries as $tenantId => $sumData) {
+                    DB::table('tenant_daily_summaries')->upsert(
                         [
-                            'tenant_id' => $tenantId,
-                            'summary_date' => $today,
-                            'gross_revenue' => $sumData['gross_revenue'],
-                            'total_purchase' => $sumData['total_purchase'],
-                            'restaurant_revenue' => $sumData['restaurant_revenue'],
-                            'tenant_income' => $sumData['total_purchase'], // Provisional net income
-                            'transaction_count' => 1,
-                            'items_sold' => $sumData['items_sold'],
-                            'status' => 'OPEN',
-                            'created_at' => $now,
+                            [
+                                'tenant_id' => $tenantId,
+                                'summary_date' => $today,
+                                'gross_revenue' => $sumData['gross_revenue'],
+                                'total_purchase' => $sumData['total_purchase'],
+                                'restaurant_revenue' => $sumData['restaurant_revenue'],
+                                'tenant_income' => $sumData['total_purchase'], // Provisional net income
+                                'transaction_count' => 1,
+                                'items_sold' => $sumData['items_sold'],
+                                'status' => 'OPEN',
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ]
+                        ],
+                        ['tenant_id', 'summary_date'],
+                        [
+                            'gross_revenue' => DB::raw("tenant_daily_summaries.gross_revenue + {$sumData['gross_revenue']}"),
+                            'total_purchase' => DB::raw("tenant_daily_summaries.total_purchase + {$sumData['total_purchase']}"),
+                            'restaurant_revenue' => DB::raw("tenant_daily_summaries.restaurant_revenue + {$sumData['restaurant_revenue']}"),
+                            'tenant_income' => DB::raw("tenant_daily_summaries.tenant_income + {$sumData['total_purchase']}"),
+                            'transaction_count' => DB::raw("tenant_daily_summaries.transaction_count + 1"),
+                            'items_sold' => DB::raw("tenant_daily_summaries.items_sold + {$sumData['items_sold']}"),
                             'updated_at' => $now,
                         ]
-                    ],
-                    ['tenant_id', 'summary_date'],
-                    [
-                        'gross_revenue' => DB::raw("tenant_daily_summaries.gross_revenue + {$sumData['gross_revenue']}"),
-                        'total_purchase' => DB::raw("tenant_daily_summaries.total_purchase + {$sumData['total_purchase']}"),
-                        'restaurant_revenue' => DB::raw("tenant_daily_summaries.restaurant_revenue + {$sumData['restaurant_revenue']}"),
-                        'tenant_income' => DB::raw("tenant_daily_summaries.tenant_income + {$sumData['total_purchase']}"),
-                        'transaction_count' => DB::raw("tenant_daily_summaries.transaction_count + 1"),
-                        'items_sold' => DB::raw("tenant_daily_summaries.items_sold + {$sumData['items_sold']}"),
-                        'updated_at' => $now,
-                    ]
-                );
+                    );
+                }   
             }
 
             // 9. Catat Audit Trail
@@ -211,6 +220,129 @@ class TransactionService
         }, 'payment', 'cashier']);
 
         return $query->findOrFail($transactionId);
+    }
+
+    /**
+     * Menambahkan item susulan (Dine-In / Takeaway) ke transaksi UNPAID yang sudah ada.
+     */
+    public function appendItemsToUnpaidTransaction(int $transactionId, array $items): Transaction
+    {
+        return DB::transaction(function () use ($transactionId, $items) {
+            $transaction = Transaction::where('payment_status', 'UNPAID')->findOrFail($transactionId);
+            $now = now();
+            $today = $now->toDateString();
+            $addedAmount = 0.00;
+            $newDetails = [];
+
+            foreach ($items as $item) {
+                $product = Product::where('is_active', true)->findOrFail($item['product_id']);
+                $commissionScheme = TenantCommissionScheme::where('tenant_id', $product->tenant_id)
+                    ->where('valid_from', '<=', $today)
+                    ->where(fn($q) => $q->whereNull('valid_to')->orWhere('valid_to', '>=', $today))
+                    ->firstOrFail();
+
+                $rate = (float) $commissionScheme->tenant_share_rate;
+                $split = $this->calculator->calculateLineItem((float)$product->price, (int)$item['quantity'], $rate);
+                $addedAmount += $split['subtotal'];
+
+                $newDetails[] = [
+                    'transaction_id' => $transaction->id,
+                    'product_id' => $product->id,
+                    'tenant_id' => $product->tenant_id,
+                    'product_name_snap' => $product->name,
+                    'unit_price_snap' => $product->price,
+                    'hpp_snap' => $product->hpp,
+                    'tenant_share_rate_snap' => $rate,
+                    'quantity' => $item['quantity'],
+                    'order_type' => $item['order_type'] ?? 'DINE_IN',
+                    'delivery_status' => 'PENDING',
+                    'subtotal' => $split['subtotal'],
+                    'tenant_share_amount' => $split['tenant_share_amount'],
+                    'restaurant_share_amount' => $split['restaurant_share_amount'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            TransactionDetail::insert($newDetails);
+            $transaction->increment('total_amount', $addedAmount);
+
+            return $transaction->fresh(['details.tenant', 'payment', 'cashier']);
+        });
+    }
+
+    /**
+     * Melunasi transaksi UNPAID dan mencatat seluruh pembagian hasil ke ledger.
+     */
+    public function settleUnpaidTransaction(int $transactionId, array $paymentData): Transaction
+    {
+        return DB::transaction(function () use ($transactionId, $paymentData) {
+            $transaction = Transaction::with('details')->where('payment_status', 'UNPAID')->findOrFail($transactionId);
+            $now = now();
+            $today = $now->toDateString();
+            $totalAmount = (float) $transaction->total_amount;
+
+            $amountReceived = isset($paymentData['amount_received']) ? (float)$paymentData['amount_received'] : $totalAmount;
+            $changeAmount = max(0.00, $amountReceived - $totalAmount);
+
+            Payment::create([
+                'transaction_id' => $transaction->id,
+                'method' => $paymentData['method'],
+                'amount' => $totalAmount,
+                'amount_received' => $amountReceived,
+                'change_amount' => $changeAmount,
+                'note' => $paymentData['note'] ?? null,
+            ]);
+
+            $totalRestaurantShare = $transaction->details->sum('restaurant_share_amount');
+            RestaurantRevenue::create([
+                'transaction_id' => $transaction->id,
+                'source_type' => 'TRANSACTION_SPLIT',
+                'amount' => $totalRestaurantShare,
+            ]);
+
+            // Akumulasi summary per tenant
+            $tenantGroups = $transaction->details->groupBy('tenant_id');
+            foreach ($tenantGroups as $tenantId => $details) {
+                $gross = $details->sum('subtotal');
+                $tenantShare = $details->sum('tenant_share_amount');
+                $restShare = $details->sum('restaurant_share_amount');
+                $qty = $details->sum('quantity');
+
+                DB::table('tenant_daily_summaries')->upsert(
+                    [[
+                        'tenant_id' => $tenantId,
+                        'summary_date' => $today,
+                        'gross_revenue' => $gross,
+                        'total_purchase' => $tenantShare,
+                        'restaurant_revenue' => $restShare,
+                        'tenant_income' => $tenantShare,
+                        'transaction_count' => 1,
+                        'items_sold' => $qty,
+                        'status' => 'OPEN',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]],
+                    ['tenant_id', 'summary_date'],
+                    [
+                        'gross_revenue' => DB::raw("tenant_daily_summaries.gross_revenue + {$gross}"),
+                        'total_purchase' => DB::raw("tenant_daily_summaries.total_purchase + {$tenantShare}"),
+                        'restaurant_revenue' => DB::raw("tenant_daily_summaries.restaurant_revenue + {$restShare}"),
+                        'tenant_income' => DB::raw("tenant_daily_summaries.tenant_income + {$tenantShare}"),
+                        'transaction_count' => DB::raw("tenant_daily_summaries.transaction_count + 1"),
+                        'items_sold' => DB::raw("tenant_daily_summaries.items_sold + {$qty}"),
+                        'updated_at' => $now,
+                    ]
+                );
+            }
+
+            $transaction->update([
+                'status' => 'COMPLETED',
+                'payment_status' => 'PAID',
+            ]);
+
+            return $transaction->fresh(['details.tenant', 'payment', 'cashier']);
+        });
     }
 
     private function generateTransactionNo(string $dateStr): string

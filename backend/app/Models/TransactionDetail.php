@@ -19,6 +19,8 @@ class TransactionDetail extends Model
         'hpp_snap',
         'tenant_share_rate_snap',
         'quantity',
+        'order_type',
+        'delivery_status',
         'subtotal',
         'tenant_share_amount',
         'restaurant_share_amount',

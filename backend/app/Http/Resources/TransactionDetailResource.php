@@ -17,6 +17,8 @@ class TransactionDetailResource extends JsonResource
             'product_name' => $this->product_name_snap,
             'unit_price' => (float) $this->unit_price_snap,
             'quantity' => (int) $this->quantity,
+            'order_type' => $this->order_type ?? 'DINE_IN',         
+            'delivery_status' => $this->delivery_status ?? 'PENDING', 
             'subtotal' => (float) $this->subtotal,
             
             // Hak tenant & restoran hanya ditampilkan untuk Admin/Kasir atau jika sesuai tenant_id

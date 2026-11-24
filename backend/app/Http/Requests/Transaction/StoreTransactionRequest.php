@@ -14,12 +14,15 @@ class StoreTransactionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'table_number' => 'nullable|string|max:50',                             
+            'customer_name' => 'nullable|string|max:100',                           
+            'payment_status' => 'nullable|string|in:UNPAID,PAID',                  
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
-            'payment' => 'required|array',
-            'payment.method' => 'required|string|in:TUNAI,DEBIT_KREDIT_EDC,QRIS_MANUAL', 
-            'payment.amount_received' => 'nullable|numeric|min:0',
+            'items.*.order_type' => 'nullable|string|in:DINE_IN,TAKEAWAY',          
+            'payment' => 'required_unless:payment_status,UNPAID|nullable|array',    
+            'payment.method' => 'required_with:payment|string|in:TUNAI,DEBIT_KREDIT_EDC,QRIS_MANUAL', 
             'payment.note' => 'nullable|string',
         ];
     }

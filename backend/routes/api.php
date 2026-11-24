@@ -30,6 +30,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware(['jwt.auth'])->group(function () {
             Route::post('logout', [AuthController::class, 'logout']);
             Route::get('me', [AuthController::class, 'me']);
+            Route::put('profile', [AuthController::class, 'updateProfile']);
         });
     });
 
@@ -42,7 +43,12 @@ Route::prefix('v1')->group(function () {
 
         // Transaksi Kasir & Struk
         Route::middleware(['role:KASIR,ADMIN'])->group(function () {
+            Route::get('transactions', [TransactionController::class, 'index']);
             Route::post('transactions', [TransactionController::class, 'store']);
+
+            Route::get('transactions/unpaid', [TransactionController::class, 'unpaid']);
+            Route::post('transactions/{id}/items', [TransactionController::class, 'addItems']);
+            Route::post('transactions/{id}/pay', [TransactionController::class, 'pay']);
         });
         Route::get('transactions/{id}', [TransactionController::class, 'show']);
 
@@ -55,9 +61,10 @@ Route::prefix('v1')->group(function () {
 
             Route::get('commission-schemes', [CommissionSchemeController::class, 'index']);
             Route::post('commission-schemes', [CommissionSchemeController::class, 'store']);
-            
+
             Route::get('deduction-rules', [DeductionRuleController::class, 'index']);
             Route::post('deduction-rules', [DeductionRuleController::class, 'store']);
+            Route::put('deduction-rules/{id}', [DeductionRuleController::class, 'update']);
 
             Route::get('tenant-targets', [TenantTargetController::class, 'index']);
             Route::post('tenant-targets', [TenantTargetController::class, 'store']);
@@ -84,6 +91,9 @@ Route::prefix('v1')->group(function () {
             Route::delete('products/{id}', [ProductManagementController::class, 'destroy']);
 
             Route::get('performance', [TenantPerformanceController::class, 'show']);
+
+            Route::get('orders', [TransactionController::class, 'tenantOrders']);
+            Route::patch('order-details/{detailId}/deliver', [TransactionController::class, 'markAsDelivered']);
 
             Route::get('balance', [TenantBalanceController::class, 'show']);
             Route::get('ledgers', [TenantBalanceController::class, 'ledgers']);
