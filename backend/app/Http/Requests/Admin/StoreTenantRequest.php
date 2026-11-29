@@ -15,7 +15,13 @@ class StoreTenantRequest extends FormRequest
     {
         return [
             'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => 'required|string|min:6',
             'is_active' => 'nullable|boolean',
+            'commission' => 'nullable|array',
+            'commission.tenant_share_rate' => 'nullable|numeric|min:0|max:1',
+            'commission.restaurant_share_rate' => 'nullable|numeric|min:0|max:1',
+            'commission.valid_from' => 'nullable|date',
         ];
     }
 }

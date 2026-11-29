@@ -1,17 +1,24 @@
 import { useState } from 'react'
 import { X, Store, Percent, Save } from 'lucide-react'
 
-export const TenantFormModal = ({ isOpen, onClose, onSubmit, initialData, submitting }) => {
+export const TenantFormModal = ({
+  isOpen,
+  onClose,
+  onSubmit,
+  initialData,
+  submitting,
+  errorMessage = '',
+}) => {
   const [name, setName] = useState(initialData?.name || '')
-  const [email, setEmail] = useState(initialData?.user?.email || initialData?.email || '')
+  const [email, setEmail] = useState(initialData?.email || initialData?.user?.email || '')
   const [password, setPassword] = useState('')
   const [phone, setPhone] = useState(initialData?.phone || '')
   const [isActive, setIsActive] = useState(
     initialData?.is_active !== undefined ? Boolean(initialData.is_active) : true
   )
 
-  // Konfigurasi komisi awal (opsional saat tambah baru)
-  const [tenantSharePct, setTenantSharePct] = useState('60')
+  // Konfigurasi komisi awal (khusus saat tambah baru)
+  const [tenantSharePct, setTenantSharePct] = useState('70')
   const [validFrom, setValidFrom] = useState(() => new Date().toISOString().slice(0, 10))
 
   if (!isOpen) return null
@@ -30,7 +37,7 @@ export const TenantFormModal = ({ isOpen, onClose, onSubmit, initialData, submit
     }
 
     if (!initialData) {
-      const pct = Math.min(100, Math.max(0, parseFloat(tenantSharePct) || 60))
+      const pct = Math.min(99, Math.max(1, parseFloat(tenantSharePct) || 70))
       payload.commission = {
         tenant_share_rate: pct / 100,
         restaurant_share_rate: (100 - pct) / 100,
@@ -61,7 +68,17 @@ export const TenantFormModal = ({ isOpen, onClose, onSubmit, initialData, submit
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form
+          onSubmit={handleSubmit}
+          autoComplete="off"
+          className="flex-1 overflow-y-auto p-6 space-y-5"
+        >
+          {errorMessage && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+              {errorMessage}
+            </div>
+          )}
+
           {/* Bagian 1: Informasi Tenant */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3.5">
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
@@ -75,6 +92,7 @@ export const TenantFormModal = ({ isOpen, onClose, onSubmit, initialData, submit
               <input
                 type="text"
                 required
+                autoComplete="off"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Contoh: Sakura Food"
@@ -90,6 +108,8 @@ export const TenantFormModal = ({ isOpen, onClose, onSubmit, initialData, submit
                 <input
                   type="email"
                   required
+                  name="tenant_login_email"
+                  autoComplete="off"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="tenant@pos.com"
@@ -105,9 +125,11 @@ export const TenantFormModal = ({ isOpen, onClose, onSubmit, initialData, submit
                   type="password"
                   required={!initialData}
                   minLength={6}
+                  name="tenant_login_password"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimal 6 karakter"
+                  placeholder={initialData ? 'Kosongkan jika tetap' : 'Minimal 6 karakter'}
                   className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-600 focus:outline-hidden"
                 />
               </div>
@@ -119,6 +141,7 @@ export const TenantFormModal = ({ isOpen, onClose, onSubmit, initialData, submit
               </label>
               <input
                 type="text"
+                autoComplete="off"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="0812xxxxxxxx"

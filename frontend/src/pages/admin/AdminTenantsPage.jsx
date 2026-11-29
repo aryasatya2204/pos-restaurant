@@ -9,6 +9,7 @@ export const AdminTenantsPage = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingTenant, setEditingTenant] = useState(null)
+  const [modalError, setModalError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [loading, setLoading] = useState(true)
 
@@ -38,12 +39,13 @@ export const AdminTenantsPage = () => {
     return tenants.filter(
       (t) =>
         String(t.name || '').toLowerCase().includes(q) ||
-        String(t.user?.email || t.email || '').toLowerCase().includes(q)
+        String(t.email || t.user?.email || '').toLowerCase().includes(q)
     )
   }, [tenants, searchQuery])
 
   const handleSaveTenant = async (payload) => {
     setSubmitting(true)
+    setModalError('')
     try {
       if (editingTenant) {
         await adminService.updateTenant(editingTenant.id, payload)
@@ -53,6 +55,12 @@ export const AdminTenantsPage = () => {
       setModalOpen(false)
       setEditingTenant(null)
       await refreshTenants()
+    } catch (err) {
+      const apiErrors = err.response?.data?.errors
+      const msg = apiErrors
+        ? Object.values(apiErrors).flat().join(' ')
+        : err.response?.data?.message || 'Gagal menyimpan data tenant.'
+      setModalError(msg)
     } finally {
       setSubmitting(false)
     }
@@ -84,6 +92,7 @@ export const AdminTenantsPage = () => {
             type="button"
             onClick={() => {
               setEditingTenant(null)
+              setModalError('')
               setModalOpen(true)
             }}
             className="flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800"
@@ -102,17 +111,16 @@ export const AdminTenantsPage = () => {
                 <th className="px-5 py-3.5 font-bold">ID</th>
                 <th className="px-5 py-3.5 font-bold">Nama Tenant</th>
                 <th className="px-5 py-3.5 font-bold">Email Login</th>
-                <th className="px-5 py-3.5 font-bold">Telepon</th>
                 <th className="px-5 py-3.5 font-bold text-center">Status</th>
                 <th className="px-5 py-3.5 font-bold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <TableSkeletonRows rows={6} cols={6} />
+                <TableSkeletonRows rows={6} cols={5} />
               ) : filteredTenants.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="py-12 text-center text-slate-400">
+                  <td colSpan="5" className="py-12 text-center text-slate-400">
                     Belum ada mitra tenant terdaftar.
                   </td>
                 </tr>
@@ -131,9 +139,8 @@ export const AdminTenantsPage = () => {
                       </div>
                     </td>
                     <td className="px-5 py-3.5 text-slate-600">
-                      {tenant.user?.email || tenant.email || '-'}
+                      {tenant.email || tenant.user?.email || '-'}
                     </td>
-                    <td className="px-5 py-3.5 text-slate-600">{tenant.phone || '-'}</td>
                     <td className="px-5 py-3.5 text-center">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
@@ -150,6 +157,7 @@ export const AdminTenantsPage = () => {
                         type="button"
                         onClick={() => {
                           setEditingTenant(tenant)
+                          setModalError('')
                           setModalOpen(true)
                         }}
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
@@ -172,10 +180,12 @@ export const AdminTenantsPage = () => {
         onClose={() => {
           setModalOpen(false)
           setEditingTenant(null)
+          setModalError('')
         }}
         onSubmit={handleSaveTenant}
         initialData={editingTenant}
         submitting={submitting}
+        errorMessage={modalError}
       />
     </div>
   )

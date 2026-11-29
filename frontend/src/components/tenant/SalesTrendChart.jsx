@@ -33,20 +33,27 @@ export const SalesTrendChart = ({ data = [] }) => {
   const grossPoints = data.map((d, i) => getCoords(i, d.gross_sales))
   const sharePoints = data.map((d, i) => getCoords(i, d.tenant_share))
 
-  const grossPath = grossPoints
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(' ')
+  const isSinglePoint = data.length === 1
 
-  const sharePath = sharePoints
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(' ')
+  const grossPath = isSinglePoint
+    ? `M ${padX} ${grossPoints[0].y.toFixed(1)} L ${(padX + chartW).toFixed(1)} ${grossPoints[0].y.toFixed(1)}`
+    : grossPoints
+        .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+        .join(' ')
 
-  const areaPath =
-    grossPoints.length > 1
-      ? `${grossPath} L ${grossPoints[grossPoints.length - 1].x.toFixed(1)} ${(
-          padY + chartH
-        ).toFixed(1)} L ${grossPoints[0].x.toFixed(1)} ${(padY + chartH).toFixed(1)} Z`
-      : ''
+  const sharePath = isSinglePoint
+    ? `M ${padX} ${sharePoints[0].y.toFixed(1)} L ${(padX + chartW).toFixed(1)} ${sharePoints[0].y.toFixed(1)}`
+    : sharePoints
+        .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+        .join(' ')
+
+  const areaPath = isSinglePoint
+    ? `${grossPath} L ${(padX + chartW).toFixed(1)} ${(padY + chartH).toFixed(1)} L ${padX} ${(
+        padY + chartH
+      ).toFixed(1)} Z`
+    : `${grossPath} L ${grossPoints[grossPoints.length - 1].x.toFixed(1)} ${(
+        padY + chartH
+      ).toFixed(1)} L ${grossPoints[0].x.toFixed(1)} ${(padY + chartH).toFixed(1)} Z`
 
   return (
     <div className="relative w-full">
@@ -146,11 +153,11 @@ export const SalesTrendChart = ({ data = [] }) => {
                 onMouseEnter={() => setHoveredIdx(i)}
                 onMouseLeave={() => setHoveredIdx(null)}
               >
-                <circle cx={sp.x} cy={sp.y} r={isHovered ? 5 : 3} fill="#0ea5e9" />
+                <circle cx={sp.x} cy={sp.y} r={isHovered ? 5 : 3.5} fill="#0ea5e9" />
                 <circle
                   cx={gp.x}
                   cy={gp.y}
-                  r={isHovered ? 6 : 4}
+                  r={isHovered ? 6 : 4.5}
                   fill="#059669"
                   stroke="#ffffff"
                   strokeWidth="2"
