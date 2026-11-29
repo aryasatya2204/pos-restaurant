@@ -16,7 +16,9 @@ class WithdrawalResource extends JsonResource
             'amount' => (float) $this->amount,
             'status' => $this->status, // PENDING, APPROVED, REJECTED, COMPLETED
             'destination_info' => $this->destination_info,
+            'bank_account' => $this->destination_info,
             'payment_reference' => $this->payment_reference,
+            'rejection_reason' => $this->rejection_reason,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

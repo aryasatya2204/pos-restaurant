@@ -54,24 +54,34 @@ export const AdminWithdrawalsPage = () => {
 
   const handleAction = async (actionType) => {
     if (!selectedWd) return
+
+    if (actionType === 'COMPLETE' && !referenceNo.trim()) {
+      showToast('error', 'Harap isi Nomor Referensi Transfer terlebih dahulu sebelum menandai selesai.')
+      return
+    }
+
     setSubmitting(true)
     try {
       if (actionType === 'APPROVE') {
         await adminService.approveWithdrawal(selectedWd.id)
-        showToast('success', 'Pengajuan pencairan telah disetujui (APPROVED).')
+        showToast('success', 'Pengajuan disetujui (APPROVED). Silakan lanjutkan transfer & isi nomor referensi.')
       } else if (actionType === 'COMPLETE') {
         await adminService.completeWithdrawal(selectedWd.id, referenceNo.trim())
-        showToast('success', 'Transfer selesai dikonfirmasi & saldo tenant diperbarui.')
+        showToast('success', 'Transfer selesai (COMPLETED) & saldo tenant telah diperbarui.')
       } else if (actionType === 'REJECT') {
         await adminService.rejectWithdrawal(selectedWd.id, rejectNote.trim())
-        showToast('success', 'Pengajuan pencairan telah ditolak.')
+        showToast('success', 'Pengajuan pencairan telah ditolak dan saldo dikembalikan ke tenant.')
       }
       setSelectedWd(null)
       setReferenceNo('')
       setRejectNote('')
       await refreshWithdrawals()
     } catch (err) {
-      showToast('error', err.response?.data?.message || 'Gagal memproses pengajuan pencairan.')
+      const validationErrors = err.response?.data?.errors
+      const firstError = validationErrors
+        ? Object.values(validationErrors).flat()[0]
+        : null
+      showToast('error', firstError || err.response?.data?.message || 'Gagal memproses pengajuan pencairan.')
     } finally {
       setSubmitting(false)
     }
@@ -187,7 +197,9 @@ export const AdminWithdrawalsPage = () => {
                           ? new Date(wd.created_at).toLocaleDateString('id-ID')
                           : '-'}
                       </td>
-                      <td className="px-5 py-3.5 text-slate-700">{wd.bank_account || '-'}</td>
+                      <td className="px-5 py-3.5 text-slate-700">
+                        {wd.destination_info || wd.bank_account || '-'}
+                      </td>
                       <td className="px-5 py-3.5 text-center">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${badgeStyle(
@@ -218,7 +230,7 @@ export const AdminWithdrawalsPage = () => {
           </div>
         </div>
 
-        {/* Side Drawer Proses Pencairan (Mengikuti image_7921a2.png) */}
+        {/* Side Drawer Proses Pencairan */}
         {selectedWd && (
           <aside className="w-80 shrink-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-lg space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -250,7 +262,7 @@ export const AdminWithdrawalsPage = () => {
               <div>
                 <span className="text-slate-400 block">Rekening Tujuan</span>
                 <span className="font-semibold text-slate-800">
-                  {selectedWd.bank_account || '-'}
+                  {selectedWd.destination_info || selectedWd.bank_account || '-'}
                 </span>
               </div>
               <div>
@@ -265,27 +277,50 @@ export const AdminWithdrawalsPage = () => {
               </div>
             </div>
 
-            {/* Aksi Berdasarkan Status */}
-            {(selectedWd.status === 'PENDING' || selectedWd.status === 'APPROVED') && (
+            {/* Tahap 1: PENDING -> Setujui (Approve) atau Tolak */}
+            {selectedWd.status === 'PENDING' && (
               <div className="space-y-3 border-t border-slate-100 pt-3">
-                {selectedWd.status === 'PENDING' && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleAction('APPROVE')}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-600 py-2.5 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Setujui Pengajuan (Approve)</span>
+                </button>
+
+                <div className="border-t border-slate-100 pt-3 space-y-2">
+                  <input
+                    type="text"
+                    value={rejectNote}
+                    onChange={(e) => setRejectNote(e.target.value)}
+                    placeholder="Alasan penolakan (opsional)..."
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
                   <button
                     type="button"
                     disabled={submitting}
-                    onClick={() => handleAction('APPROVE')}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-600 py-2.5 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50"
+                    onClick={() => handleAction('REJECT')}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-300 bg-red-50 py-2 text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
                   >
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>Setujui Pengajuan (Approve)</span>
+                    <XCircle className="h-4 w-4" />
+                    <span>Tolak Permintaan</span>
                   </button>
-                )}
+                </div>
+              </div>
+            )}
 
+            {/* Tahap 2: APPROVED -> Masukkan No. Referensi & Tandai Selesai, atau Masih Bisa Ditolak */}
+            {selectedWd.status === 'APPROVED' && (
+              <div className="space-y-3 border-t border-slate-100 pt-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Nomor Referensi Transfer (Manual)
+                    Nomor Referensi Transfer *
                   </label>
                   <input
                     type="text"
+                    required
                     value={referenceNo}
                     onChange={(e) => setReferenceNo(e.target.value)}
                     placeholder="Contoh: TRF-BCA-99281"
@@ -295,7 +330,7 @@ export const AdminWithdrawalsPage = () => {
 
                 <button
                   type="button"
-                  disabled={submitting}
+                  disabled={submitting || !referenceNo.trim()}
                   onClick={() => handleAction('COMPLETE')}
                   className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-700 py-2.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
@@ -325,9 +360,21 @@ export const AdminWithdrawalsPage = () => {
             )}
 
             {(selectedWd.status === 'COMPLETED' || selectedWd.status === 'REJECTED') && (
-              <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-                <ShieldAlert className="h-4 w-4 shrink-0" />
-                <span>Pengajuan ini sudah bersifat final dan tercatat di audit log.</span>
+              <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                {selectedWd.status === 'COMPLETED' && selectedWd.payment_reference && (
+                  <p className="font-mono font-semibold text-emerald-700">
+                    Ref Transfer: {selectedWd.payment_reference}
+                  </p>
+                )}
+                {selectedWd.status === 'REJECTED' && selectedWd.rejection_reason && (
+                  <p className="font-semibold text-red-600">
+                    Alasan: {selectedWd.rejection_reason}
+                  </p>
+                )}
+                <div className="flex items-center gap-2 text-slate-500">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>Pengajuan ini sudah bersifat final dan tercatat di audit log.</span>
+                </div>
               </div>
             )}
           </aside>
