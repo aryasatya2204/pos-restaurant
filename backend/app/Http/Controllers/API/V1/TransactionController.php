@@ -104,17 +104,23 @@ class TransactionController extends Controller
         return response()->json(['data' => new TransactionResource($transaction)]);
     }
 
-    public function tenantOrders(): JsonResponse
+    public function tenantOrders(Request $request): JsonResponse
     {
         $tenantId = auth('api')->user()->tenant_id;
-        $items = TransactionDetail::with(['transaction:id,transaction_no,table_number,customer_name,payment_status,created_at'])
+        $query = TransactionDetail::with(['transaction:id,transaction_no,table_number,customer_name,payment_status,transaction_date,created_at'])
             ->where('tenant_id', $tenantId)
             ->orderByRaw("CASE WHEN delivery_status = 'PENDING' THEN 0 ELSE 1 END")
-            ->orderByDesc('created_at')
-            ->limit(50)
-            ->get();
+            ->orderByDesc('created_at');
 
-        return response()->json(['data' => $items]);
+        if ($request->filled('days')) {
+            $days = max(1, min(90, (int) $request->query('days')));
+            $fromDate = now()->subDays($days - 1)->startOfDay();
+            $query->where('created_at', '>=', $fromDate);
+        } else {
+            $query->limit(50);
+        }
+
+        return response()->json(['data' => $query->get()]);
     }
 
     public function markAsDelivered(int $detailId): JsonResponse

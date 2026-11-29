@@ -2,8 +2,8 @@ import api from './api'
 
 export const tenantService = {
   // Pesanan Masuk & Pengantaran
-  getOrders: async () => {
-    const response = await api.get('/tenant/orders')
+  getOrders: async (params = {}) => {
+    const response = await api.get('/tenant/orders', { params })
     return response.data.data || response.data
   },
 

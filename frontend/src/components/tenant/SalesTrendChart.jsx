@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { formatRupiah } from '@/utils/currency'
 
-export const SalesTrendChart = ({ data = [] }) => {
+export const SalesTrendChart = ({
+  data = [],
+  primaryLabel = 'Total Penjualan Menu',
+  secondaryLabel = 'Hak Pendapatan Tenant',
+}) => {
   const [hoveredIdx, setHoveredIdx] = useState(null)
 
   if (!data || data.length === 0) {
@@ -55,38 +59,41 @@ export const SalesTrendChart = ({ data = [] }) => {
         padY + chartH
       ).toFixed(1)} L ${grossPoints[0].x.toFixed(1)} ${(padY + chartH).toFixed(1)} Z`
 
+  const colWidth = data.length > 1 ? chartW / (data.length - 1) : chartW
+
+  // Kalkulasi posisi tooltip mini di samping titik pendapatan tanpa menyebabkan layout shift
+  const hoveredPoint = hoveredIdx !== null ? sharePoints[hoveredIdx] : null
+  const hoveredItem = hoveredIdx !== null ? data[hoveredIdx] : null
+  const tooltipText = hoveredItem ? formatRupiah(hoveredItem.tenant_share) : ''
+  const tooltipWidth = Math.max(96, tooltipText.length * 6.8 + 20)
+  const tooltipHeight = 24
+  const placeLeft = hoveredPoint ? hoveredPoint.x + tooltipWidth + 14 > width - 8 : false
+  const tooltipX = hoveredPoint
+    ? placeLeft
+      ? hoveredPoint.x - tooltipWidth - 10
+      : hoveredPoint.x + 10
+    : 0
+  const tooltipY = hoveredPoint
+    ? Math.min(padY + chartH - tooltipHeight, Math.max(6, hoveredPoint.y - tooltipHeight / 2))
+    : 0
+
   return (
     <div className="relative w-full">
       {/* Legenda */}
       <div className="mb-3 flex flex-wrap items-center justify-end gap-5 text-xs font-medium">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
-          <span className="text-slate-700">Total Penjualan Menu</span>
+          <span className="text-slate-700">{primaryLabel}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
-          <span className="text-slate-700">Hak Pendapatan Tenant</span>
+          <span className="text-slate-700">{secondaryLabel}</span>
         </div>
       </div>
 
-      {/* Tooltip Hover */}
-      {hoveredIdx !== null && data[hoveredIdx] && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-2 text-xs">
-          <span className="font-bold text-slate-800">{data[hoveredIdx].label}</span>
-          <div className="flex items-center gap-4">
-            <span className="text-emerald-800">
-              Penjualan: <strong>{formatRupiah(data[hoveredIdx].gross_sales)}</strong>
-            </span>
-            <span className="text-sky-800">
-              Hak Anda: <strong>{formatRupiah(data[hoveredIdx].tenant_share)}</strong>
-            </span>
-          </div>
-        </div>
-      )}
-
       {/* Kanvas SVG */}
       <div className="w-full overflow-x-auto">
-        <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[540px] h-auto">
+        <svg viewBox={`0 0 ${width} ${height}`} className="w-full min-w-[540px] h-auto select-none">
           <defs>
             <linearGradient id="tenantGrossGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#059669" stopOpacity="0.22" />
@@ -131,7 +138,7 @@ export const SalesTrendChart = ({ data = [] }) => {
             strokeLinejoin="round"
           />
 
-          {/* Garis Hak Tenant */}
+          {/* Garis Pendapatan Kita */}
           <path
             d={sharePath}
             fill="none"
@@ -141,38 +148,96 @@ export const SalesTrendChart = ({ data = [] }) => {
             strokeLinecap="round"
           />
 
-          {/* Titik Interaktif & Label Sumbu X */}
+          {/* Garis Bantu Vertikal Halus Saat Hover */}
+          {hoveredPoint && (
+            <line
+              x1={hoveredPoint.x}
+              y1={padY}
+              x2={hoveredPoint.x}
+              y2={padY + chartH}
+              stroke="#cbd5e1"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+              className="pointer-events-none"
+            />
+          )}
+
+          {/* Titik Data, Label Sumbu X, dan Area Deteksi Hover */}
           {data.map((d, i) => {
             const gp = grossPoints[i]
             const sp = sharePoints[i]
             const isHovered = hoveredIdx === i
             return (
-              <g
-                key={i}
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredIdx(i)}
-                onMouseLeave={() => setHoveredIdx(null)}
-              >
-                <circle cx={sp.x} cy={sp.y} r={isHovered ? 5 : 3.5} fill="#0ea5e9" />
+              <g key={i}>
+                <circle
+                  cx={sp.x}
+                  cy={sp.y}
+                  r={isHovered ? 5.5 : 3.5}
+                  fill="#0ea5e9"
+                  stroke={isHovered ? '#ffffff' : 'none'}
+                  strokeWidth={isHovered ? 2 : 0}
+                  className="pointer-events-none"
+                />
                 <circle
                   cx={gp.x}
                   cy={gp.y}
-                  r={isHovered ? 6 : 4.5}
+                  r={isHovered ? 5.5 : 4}
                   fill="#059669"
                   stroke="#ffffff"
                   strokeWidth="2"
+                  className="pointer-events-none"
                 />
-                <text
-                  x={gp.x}
-                  y={height - 6}
-                  textAnchor="middle"
-                  className="fill-slate-500 text-[10px]"
-                >
-                  {d.label}
-                </text>
+               {(!isHovered && data.length > 15 && i % 2 !== 0 && i !== data.length - 1) ? null : (
+                  <text
+                    x={gp.x}
+                    y={height - 6}
+                    textAnchor="middle"
+                    className={`text-[10px] pointer-events-none ${
+                      isHovered ? 'fill-slate-900 font-bold' : 'fill-slate-500'
+                    }`}
+                  >
+                    {d.label}
+                  </text>
+                )}
+
+                {/* Area Hover Transparan Anti-Flicker */}
+                <rect
+                  x={gp.x - colWidth / 2}
+                  y={padY - 8}
+                  width={colWidth}
+                  height={chartH + 24}
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredIdx(i)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                />
               </g>
             )
           })}
+
+          {/* Tooltip Mini Mengambang di Samping Titik Pendapatan */}
+          {hoveredPoint && hoveredItem && (
+            <g
+              transform={`translate(${tooltipX}, ${tooltipY})`}
+              className="pointer-events-none"
+            >
+              <rect
+                width={tooltipWidth}
+                height={tooltipHeight}
+                rx="6"
+                fill="#0f172a"
+                fillOpacity="0.92"
+              />
+              <text
+                x={tooltipWidth / 2}
+                y={tooltipHeight / 2 + 3.5}
+                textAnchor="middle"
+                className="fill-white text-[10px] font-bold"
+              >
+                {tooltipText}
+              </text>
+            </g>
+          )}
         </svg>
       </div>
     </div>

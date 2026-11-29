@@ -22,6 +22,12 @@ const PERIOD_FILTERS = [
   { id: 'ALL_TIME', label: 'Sepanjang Masa' },
 ]
 
+const CHART_DAY_OPTIONS = [
+  { days: 7, label: '7 Hari' },
+  { days: 15, label: '15 Hari' },
+  { days: 30, label: '30 Hari' },
+]
+
 const TARGET_PERIOD_LABELS = {
   DAILY: 'Target Harian',
   WEEKLY: 'Target Mingguan',
@@ -29,17 +35,52 @@ const TARGET_PERIOD_LABELS = {
   CUSTOM: 'Target Periode',
 }
 
+const buildTenantDailySeries = (orders, days = 15) => {
+  const dailyMap = new Map()
+  const now = new Date()
+
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`
+    const label = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
+    dailyMap.set(key, { label, gross_sales: 0, tenant_share: 0 })
+  }
+
+  orders
+    .filter((o) => o.transaction?.payment_status !== 'UNPAID')
+    .forEach((item) => {
+      const rawDate = item.transaction?.transaction_date || item.created_at
+      if (!rawDate) return
+      const d = new Date(rawDate)
+      if (Number.isNaN(d.getTime())) return
+
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+        d.getDate()
+      ).padStart(2, '0')}`
+      if (!dailyMap.has(key)) return
+
+      const curr = dailyMap.get(key)
+      curr.gross_sales += Number(item.subtotal || 0)
+      curr.tenant_share += Number(item.tenant_share_amount || 0)
+    })
+
+  return Array.from(dailyMap.values())
+}
+
 export const TenantDashboardPage = () => {
   const [perfData, setPerfData] = useState(null)
   const [orders, setOrders] = useState([])
   const [periodFilter, setPeriodFilter] = useState('ALL_TIME') // TODAY | THIS_MONTH | THREE_MONTHS | ALL_TIME
+  const [chartDays, setChartDays] = useState(15) // 7 | 15 | 30
   const [activeTab, setActiveTab] = useState('TREND') // TREND | DETAIL | BEST_SELLER
   const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let isMounted = true
-    Promise.all([tenantService.getPerformance(), tenantService.getOrders()])
+    Promise.all([tenantService.getPerformance(), tenantService.getOrders({ days: 30 })])
       .then(([perf, orderList]) => {
         if (!isMounted) return
         setPerfData(perf)
@@ -54,7 +95,7 @@ export const TenantDashboardPage = () => {
     }
   }, [])
 
-  // Filter daftar pesanan yang sudah lunas sesuai rentang waktu terpilih
+  // Filter daftar pesanan yang sudah lunas sesuai rentang waktu KPI terpilih
   const filteredPaidOrders = useMemo(() => {
     const paid = orders.filter((o) => o.transaction?.payment_status !== 'UNPAID')
     const now = new Date()
@@ -153,20 +194,11 @@ export const TenantDashboardPage = () => {
     }
   }, [perfData, filteredPaidOrders, periodFilter])
 
-  // Agregasi Tren Harian untuk Grafik SVG sesuai filter periode
-  const chartData = useMemo(() => {
-    const grouped = new Map()
-    filteredPaidOrders.forEach((item) => {
-      const dateObj = item.created_at ? new Date(item.created_at) : new Date()
-      const label = dateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
-      const curr = grouped.get(label) || { label, gross_sales: 0, tenant_share: 0 }
-      curr.gross_sales += Number(item.subtotal || 0)
-      curr.tenant_share += Number(item.tenant_share_amount || 0)
-      grouped.set(label, curr)
-    })
-
-    return Array.from(grouped.values()).reverse()
-  }, [filteredPaidOrders])
+  // Agregasi Tren Harian untuk Grafik SVG sesuai pilihan 7 / 15 / 30 hari
+  const chartData = useMemo(
+    () => buildTenantDailySeries(orders, chartDays),
+    [orders, chartDays]
+  )
 
   // Agregasi Menu Terlaris (Best Seller) sesuai periode terpilih
   const bestSellers = useMemo(() => {
@@ -418,6 +450,25 @@ export const TenantDashboardPage = () => {
               </button>
             ))}
           </div>
+
+          {activeTab === 'TREND' && (
+            <div className="mb-2 flex items-center gap-1.5">
+              {CHART_DAY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.days}
+                  type="button"
+                  onClick={() => setChartDays(opt.days)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                    chartDays === opt.days
+                      ? 'bg-emerald-700 text-white shadow-2xs'
+                      : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {activeTab === 'DETAIL' && (
             <div className="relative mb-2">

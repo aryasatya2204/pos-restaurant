@@ -7,7 +7,6 @@ use App\Models\TenantBalance;
 use App\Services\LedgerService;
 use App\Services\AuditLogService;
 use Illuminate\Support\Facades\DB;
-use Exception;
 
 class DailyClosingService
 {
@@ -16,33 +15,29 @@ class DailyClosingService
     ) {}
 
     /**
-     * Eksekusi closing harian untuk seluruh summary ber-status OPEN pada tanggal tertentu.
+     * Eksekusi closing harian untuk seluruh summary ber-status OPEN hingga tanggal target.
      */
     public function executeDailyClosing(?string $date = null): array
     {
         $targetDate = $date ?? now()->subDay()->toDateString(); // Default H-1
-        
-        $query = TenantDailySummary::where('status', 'OPEN');
-        if ($date) {
-            $query->where('summary_date', $date);
-        } else {
-            $query->where('summary_date', '<=', $targetDate);
-        }
-        $openSummaries = $query->get();
+
+        $openSummaries = TenantDailySummary::where('status', 'OPEN')
+            ->whereDate('summary_date', '<=', $targetDate)
+            ->get();
+
         $processedCount = 0;
         $totalAmountTransferred = 0.00;
 
         foreach ($openSummaries as $summary) {
             DB::transaction(function () use ($summary, &$processedCount, &$totalAmountTransferred) {
-                // Lock row summary & balance untuk cegah race condition
-                /** @var TenantDailySummary $lockedSummary */
+                /** @var TenantDailySummary|null $lockedSummary */
                 $lockedSummary = TenantDailySummary::where('id', $summary->id)
                     ->where('status', 'OPEN')
                     ->lockForUpdate()
                     ->first();
 
                 if (!$lockedSummary) {
-                    return; // Sudah diproses sesi lain
+                    return;
                 }
 
                 $netIncome = (float) $lockedSummary->tenant_income;
