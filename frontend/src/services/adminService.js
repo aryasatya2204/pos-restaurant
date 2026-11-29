@@ -2,8 +2,8 @@ import api from './api'
 
 export const adminService = {
   // Transaksi Global
-  getTransactions: async () => {
-    const response = await api.get('/transactions')
+  getTransactions: async (params = {}) => {
+    const response = await api.get('/transactions', { params })
     return response.data.data || response.data
   },
 

@@ -21,13 +21,12 @@ class TransactionController extends Controller
 
     public function store(StoreTransactionRequest $request): JsonResponse
     {
-        /** @var User $user */
-        $user = auth('api')->user();
+        /** @var User $user */$user = auth('api')->user();
         
         // Ambil Idempotency-Key dari Header HTTP (atau generate otomatis jika kosong)
-        $idempotencyKey = $request->header('Idempotency-Key') ?? (string) Str::uuid();
+        $idempotencyKey =$request->header('Idempotency-Key') ?? (string) Str::uuid();
 
-        $transaction = $this->transactionService->createTransaction(
+        $transaction =$this->transactionService->createTransaction(
             cashierId: $user->id,
             idempotencyKey: $idempotencyKey,
             data: $request->validated()
@@ -40,23 +39,30 @@ class TransactionController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $transactions = \App\Models\Transaction::with(['details.tenant', 'payment', 'cashier'])
-            ->orderByDesc('transaction_date')
-            ->limit(100)
-            ->get();
+        $query = Transaction::with(['details.tenant', 'payment', 'cashier'])
+            ->orderByDesc('transaction_date');
+
+        if ($request->filled('days')) {
+            $days = max(1, min(90, (int)$request->query('days')));
+            $fromDate = now()->subDays($days - 1)->toDateString();
+            $query->whereDate('transaction_date', '>=',$fromDate);
+        } else {
+            $query->limit(100);
+        }
+
+        $transactions =$query->get();
 
         return response()->json(['data' => TransactionResource::collection($transactions)]);
     }
 
-    public function show(Request $request, int $id): JsonResponse
+    public function show(Request $request, int$id): JsonResponse
     {
-        /** @var User $user */
-        $user = auth('api')->user();
+        /** @var User $user */$user = auth('api')->user();
 
         // Isolasi tenant scope jika role TENANT 
-        $tenantIdScope = ($user->role->name === 'TENANT') ? $user->tenant_id : null;
+        $tenantIdScope = ($user->role->name === 'TENANT') ?$user->tenant_id : null;
 
-        $transaction = $this->transactionService->getTransactionDetail($id, $tenantIdScope);
+        $transaction =$this->transactionService->getTransactionDetail($id,$tenantIdScope);
 
         return response()->json([
             'data' => new TransactionResource($transaction)
@@ -73,28 +79,28 @@ class TransactionController extends Controller
         return response()->json(['data' => TransactionResource::collection($orders)]);
     }
 
-    public function addItems(Request $request, int $id): JsonResponse
+    public function addItems(Request $request, int$id): JsonResponse
     {
-        $validated = $request->validate([
+        $validated =$request->validate([
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.order_type' => 'nullable|in:DINE_IN,TAKEAWAY',
         ]);
 
-        $transaction = $this->transactionService->appendItemsToUnpaidTransaction($id, $validated['items']);
+        $transaction =$this->transactionService->appendItemsToUnpaidTransaction($id,$validated['items']);
         return response()->json(['data' => new TransactionResource($transaction)]);
     }
 
-    public function pay(Request $request, int $id): JsonResponse
+    public function pay(Request $request, int$id): JsonResponse
     {
-        $validated = $request->validate([
+        $validated =$request->validate([
             'method' => 'required|string|in:TUNAI,DEBIT_KREDIT_EDC,QRIS_MANUAL',
             'amount_received' => 'nullable|numeric|min:0',
             'note' => 'nullable|string',
         ]);
 
-        $transaction = $this->transactionService->settleUnpaidTransaction($id, $validated);
+        $transaction =$this->transactionService->settleUnpaidTransaction($id,$validated);
         return response()->json(['data' => new TransactionResource($transaction)]);
     }
 
@@ -114,8 +120,7 @@ class TransactionController extends Controller
     public function markAsDelivered(int $detailId): JsonResponse
     {
         $tenantId = auth('api')->user()->tenant_id;
-        $detail = TransactionDetail::where('tenant_id', $tenantId)->findOrFail($detailId);
-        $detail->update(['delivery_status' => 'DELIVERED']);
+        $detail = TransactionDetail::where('tenant_id',$tenantId)->findOrFail($detailId);$detail->update(['delivery_status' => 'DELIVERED']);
 
         return response()->json(['data' => $detail]);
     }

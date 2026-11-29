@@ -15,6 +15,37 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 
+const buildLastNDaysSeries = (transactions, days = 15) => {
+  const dailyMap = new Map()
+  const now = new Date()
+
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`
+    const label = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
+    dailyMap.set(key, { label, gross_sales: 0, tenant_share: 0 })
+  }
+
+  transactions
+    .filter((t) => t.payment_status !== 'UNPAID')
+    .forEach((tx) => {
+      if (!tx.transaction_date) return
+      const key = String(tx.transaction_date).slice(0, 10)
+      if (!dailyMap.has(key)) return
+
+      const curr = dailyMap.get(key)
+      curr.gross_sales += Number(tx.total_amount || 0)
+      curr.tenant_share += (tx.details || []).reduce(
+        (s, item) => s + Number(item.restaurant_share_amount || 0),
+        0
+      )
+    })
+
+  return Array.from(dailyMap.values())
+}
+
 export const AdminDashboardPage = () => {
   const [transactions, setTransactions] = useState([])
   const [tenants, setTenants] = useState([])
@@ -25,7 +56,7 @@ export const AdminDashboardPage = () => {
   useEffect(() => {
     let isMounted = true
     Promise.all([
-      adminService.getTransactions().catch(() => []),
+      adminService.getTransactions({ days: 15 }).catch(() => []),
       adminService.getTenants().catch(() => []),
       adminService.getTenantRanking().catch(() => []),
       adminService.getReconciliation().catch(() => null),
@@ -69,26 +100,8 @@ export const AdminDashboardPage = () => {
     }
   }, [transactions, tenants, reconciliation])
 
-  // Data Grafik Tren Harian
-  const trendSeries = useMemo(() => {
-    const map = new Map()
-    transactions
-      .filter((t) => t.payment_status !== 'UNPAID')
-      .forEach((tx) => {
-        const d = tx.transaction_date ? new Date(tx.transaction_date) : new Date()
-        const label = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })
-        const curr = map.get(label) || { label, gross_sales: 0, tenant_share: 0 }
-        curr.gross_sales += Number(tx.total_amount || 0)
-        const restShare = (tx.details || []).reduce(
-          (s, item) => s + Number(item.restaurant_share_amount || 0),
-          0
-        )
-        curr.tenant_share += restShare
-        map.set(label, curr)
-      })
-
-    return Array.from(map.values()).reverse().slice(-10)
-  }, [transactions])
+  // Data Grafik Tren Minimal 15 Hari Terakhir
+  const trendSeries = useMemo(() => buildLastNDaysSeries(transactions, 15), [transactions])
 
   if (loading) {
     return <DashboardSkeleton />
@@ -96,7 +109,7 @@ export const AdminDashboardPage = () => {
 
   return (
     <div className="space-y-6">
-      {/* 4 Kartu KPI Pastel (Mengikuti Referensi Dashboard Admin) */}
+      {/* 4 Kartu KPI Pastel */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-5">
           <div className="flex items-center gap-3">
@@ -155,13 +168,13 @@ export const AdminDashboardPage = () => {
         </div>
       </div>
 
-      {/* Baris Tengah: Grafik Tren & Kondisi Operasional */}
+      {/* Baris Tengah: Grafik Tren 15 Hari & Kondisi Operasional */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="mb-2 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                Tren Omset vs Pendapatan Restoran
+                Tren Omset vs Pendapatan Restoran (15 Hari Terakhir)
               </h3>
               <p className="text-xs text-slate-500">
                 Garis hijau menunjukkan omset kotor; garis biru menunjukkan bagian restoran
@@ -298,7 +311,7 @@ export const AdminDashboardPage = () => {
         </div>
       </div>
 
-      {/* Quick Action Bar Bawah (Mengikuti Referensi Dashboard) */}
+      {/* Quick Action Bar Bawah */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Link
           to="/admin/tenants"
