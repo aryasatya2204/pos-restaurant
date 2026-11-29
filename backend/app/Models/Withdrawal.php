@@ -24,6 +24,29 @@ class Withdrawal extends Model
         'amount' => 'decimal:2',
     ];
 
+    protected $appends = [
+        'bank_account',
+        'rejection_reason',
+    ];
+
+    public function getBankAccountAttribute(): ?string
+    {
+        return $this->destination_info;
+    }
+
+    public function getRejectionReasonAttribute(): ?string
+    {
+        if ($this->status !== 'REJECTED') {
+            return null;
+        }
+
+        $rejectedApproval = $this->relationLoaded('approvals')
+            ? $this->approvals->where('decision', 'REJECTED')->sortByDesc('id')->first()
+            : $this->approvals()->where('decision', 'REJECTED')->latest('id')->first();
+
+        return $rejectedApproval?->reason;
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);

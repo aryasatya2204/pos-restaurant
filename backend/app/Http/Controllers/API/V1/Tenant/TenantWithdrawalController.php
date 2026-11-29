@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1\Tenant;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreWithdrawalRequest;
 use App\Http\Resources\WithdrawalResource;
 use App\Services\WithdrawalService;
 use Illuminate\Http\JsonResponse;
@@ -18,28 +17,39 @@ class TenantWithdrawalController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $tenantId = (int) $request->input('tenant_id');
+        $tenantId = (int) ($request->input('tenant_id') ?: auth('api')->user()?->tenant_id);
         $withdrawals = $this->withdrawalService->getWithdrawalsForTenant($tenantId);
 
         return response()->json([
-            'data' => WithdrawalResource::collection($withdrawals)
+            'data' => WithdrawalResource::collection($withdrawals),
         ], 200);
     }
 
-    public function store(StoreWithdrawalRequest $request): JsonResponse
+    public function store(Request $request): JsonResponse
     {
-        $tenantId = (int) $request->input('tenant_id');
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:10000',
+            'bank_account' => 'required_without:destination_info|nullable|string|max:255',
+            'destination_info' => 'required_without:bank_account|nullable|string|max:255',
+            'note' => 'nullable|string|max:255',
+        ]);
+
+        $tenantId = (int) ($request->input('tenant_id') ?: auth('api')->user()?->tenant_id);
         $idempotencyKey = $request->header('Idempotency-Key') ?? (string) Str::uuid();
+
+        $baseDestination = trim((string) ($validated['destination_info'] ?? $validated['bank_account']));
+        $note = trim((string) ($validated['note'] ?? ''));
+        $destinationInfo = $note !== '' ? "{$baseDestination} (Catatan: {$note})" : $baseDestination;
 
         $withdrawal = $this->withdrawalService->requestWithdrawal(
             tenantId: $tenantId,
             idempotencyKey: $idempotencyKey,
-            amount: (float) $request->input('amount'),
-            destinationInfo: $request->input('destination_info')
+            amount: (float) $validated['amount'],
+            destinationInfo: $destinationInfo
         );
 
         return response()->json([
-            'data' => new WithdrawalResource($withdrawal)
+            'data' => new WithdrawalResource($withdrawal->load('approvals')),
         ], 201);
     }
 }

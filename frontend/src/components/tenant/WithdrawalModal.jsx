@@ -10,16 +10,21 @@ export const WithdrawalModal = ({ isOpen, onClose, onSubmit, availableBalance, s
   if (!isOpen) return null
 
   const numericAmount = parseFloat(amount) || 0
-  const isInvalid = numericAmount <= 0 || numericAmount > availableBalance
+  const isInvalid =
+    numericAmount < 10000 || numericAmount > availableBalance || !bankInfo.trim()
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (isInvalid || submitting) return
 
+    const cleanBank = bankInfo.trim()
+    const cleanNote = note.trim()
+
     onSubmit({
       amount: numericAmount,
-      bank_account: bankInfo.trim(),
-      note: note.trim() || null,
+      bank_account: cleanBank,
+      destination_info: cleanNote ? `${cleanBank} (${cleanNote})` : cleanBank,
+      note: cleanNote || null,
     })
   }
 
@@ -57,7 +62,7 @@ export const WithdrawalModal = ({ isOpen, onClose, onSubmit, availableBalance, s
               step="1000"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="Contoh: 500000"
+              placeholder="Contoh: 100000"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:border-emerald-600 focus:outline-hidden"
             />
             {numericAmount > availableBalance && (

@@ -6,7 +6,8 @@ export const SalesTrendChart = ({
   primaryLabel = 'Total Penjualan Menu',
   secondaryLabel = 'Hak Pendapatan Tenant',
 }) => {
-  const [hoveredIdx, setHoveredIdx] = useState(null)
+  // { index: number, series: 'gross' | 'share' } | null
+  const [hoveredDot, setHoveredDot] = useState(null)
 
   if (!data || data.length === 0) {
     return (
@@ -59,22 +60,31 @@ export const SalesTrendChart = ({
         padY + chartH
       ).toFixed(1)} L ${grossPoints[0].x.toFixed(1)} ${(padY + chartH).toFixed(1)} Z`
 
-  const colWidth = data.length > 1 ? chartW / (data.length - 1) : chartW
+  // Kalkulasi posisi tooltip mini tepat di samping titik yang di-hover
+  const activePoint = hoveredDot
+    ? hoveredDot.series === 'gross'
+      ? grossPoints[hoveredDot.index]
+      : sharePoints[hoveredDot.index]
+    : null
 
-  // Kalkulasi posisi tooltip mini di samping titik pendapatan tanpa menyebabkan layout shift
-  const hoveredPoint = hoveredIdx !== null ? sharePoints[hoveredIdx] : null
-  const hoveredItem = hoveredIdx !== null ? data[hoveredIdx] : null
-  const tooltipText = hoveredItem ? formatRupiah(hoveredItem.tenant_share) : ''
+  const activeItem = hoveredDot ? data[hoveredDot.index] : null
+  const activeValue = hoveredDot
+    ? hoveredDot.series === 'gross'
+      ? activeItem?.gross_sales
+      : activeItem?.tenant_share
+    : 0
+
+  const tooltipText = activeItem ? formatRupiah(activeValue) : ''
   const tooltipWidth = Math.max(96, tooltipText.length * 6.8 + 20)
   const tooltipHeight = 24
-  const placeLeft = hoveredPoint ? hoveredPoint.x + tooltipWidth + 14 > width - 8 : false
-  const tooltipX = hoveredPoint
+  const placeLeft = activePoint ? activePoint.x + tooltipWidth + 14 > width - 8 : false
+  const tooltipX = activePoint
     ? placeLeft
-      ? hoveredPoint.x - tooltipWidth - 10
-      : hoveredPoint.x + 10
+      ? activePoint.x - tooltipWidth - 10
+      : activePoint.x + 10
     : 0
-  const tooltipY = hoveredPoint
-    ? Math.min(padY + chartH - tooltipHeight, Math.max(6, hoveredPoint.y - tooltipHeight / 2))
+  const tooltipY = activePoint
+    ? Math.min(padY + chartH - tooltipHeight, Math.max(6, activePoint.y - tooltipHeight / 2))
     : 0
 
   return (
@@ -127,7 +137,7 @@ export const SalesTrendChart = ({
             )
           })}
 
-          {/* Area & Garis Penjualan Kotor */}
+          {/* Area & Garis Atas (Omset / Total Penjualan) */}
           {areaPath && <path d={areaPath} fill="url(#tenantGrossGrad)" />}
           <path
             d={grossPath}
@@ -138,7 +148,7 @@ export const SalesTrendChart = ({
             strokeLinejoin="round"
           />
 
-          {/* Garis Pendapatan Kita */}
+          {/* Garis Bawah (Pendapatan Restoran / Hak Tenant) */}
           <path
             d={sharePath}
             fill="none"
@@ -149,11 +159,11 @@ export const SalesTrendChart = ({
           />
 
           {/* Garis Bantu Vertikal Halus Saat Hover */}
-          {hoveredPoint && (
+          {activePoint && (
             <line
-              x1={hoveredPoint.x}
+              x1={activePoint.x}
               y1={padY}
-              x2={hoveredPoint.x}
+              x2={activePoint.x}
               y2={padY + chartH}
               stroke="#cbd5e1"
               strokeWidth="1"
@@ -162,61 +172,76 @@ export const SalesTrendChart = ({
             />
           )}
 
-          {/* Titik Data, Label Sumbu X, dan Area Deteksi Hover */}
+          {/* Label Sumbu X & Titik Interaktif Individu */}
           {data.map((d, i) => {
             const gp = grossPoints[i]
             const sp = sharePoints[i]
-            const isHovered = hoveredIdx === i
+            const isGrossHovered =
+              hoveredDot?.index === i && hoveredDot?.series === 'gross'
+            const isShareHovered =
+              hoveredDot?.index === i && hoveredDot?.series === 'share'
+            const isDateActive = hoveredDot?.index === i
+
             return (
               <g key={i}>
-                <circle
-                  cx={sp.x}
-                  cy={sp.y}
-                  r={isHovered ? 5.5 : 3.5}
-                  fill="#0ea5e9"
-                  stroke={isHovered ? '#ffffff' : 'none'}
-                  strokeWidth={isHovered ? 2 : 0}
-                  className="pointer-events-none"
-                />
-                <circle
-                  cx={gp.x}
-                  cy={gp.y}
-                  r={isHovered ? 5.5 : 4}
-                  fill="#059669"
-                  stroke="#ffffff"
-                  strokeWidth="2"
-                  className="pointer-events-none"
-                />
-               {(!isHovered && data.length > 15 && i % 2 !== 0 && i !== data.length - 1) ? null : (
+                {(!isDateActive && data.length > 15 && i % 2 !== 0 && i !== data.length - 1) ? null : (
                   <text
                     x={gp.x}
                     y={height - 6}
                     textAnchor="middle"
                     className={`text-[10px] pointer-events-none ${
-                      isHovered ? 'fill-slate-900 font-bold' : 'fill-slate-500'
+                      isDateActive ? 'fill-slate-900 font-bold' : 'fill-slate-500'
                     }`}
                   >
                     {d.label}
                   </text>
                 )}
 
-                {/* Area Hover Transparan Anti-Flicker */}
-                <rect
-                  x={gp.x - colWidth / 2}
-                  y={padY - 8}
-                  width={colWidth}
-                  height={chartH + 24}
+                {/* Titik Bawah (Biru) + Hit Area Khusus Titik Biru */}
+                <circle
+                  cx={sp.x}
+                  cy={sp.y}
+                  r={isShareHovered ? 6 : 3.5}
+                  fill="#0ea5e9"
+                  stroke="#ffffff"
+                  strokeWidth={isShareHovered ? 2 : 1}
+                  className="pointer-events-none"
+                />
+                <circle
+                  cx={sp.x}
+                  cy={sp.y}
+                  r="12"
                   fill="transparent"
                   className="cursor-pointer"
-                  onMouseEnter={() => setHoveredIdx(i)}
-                  onMouseLeave={() => setHoveredIdx(null)}
+                  onMouseEnter={() => setHoveredDot({ index: i, series: 'share' })}
+                  onMouseLeave={() => setHoveredDot(null)}
+                />
+
+                {/* Titik Atas (Hijau) + Hit Area Khusus Titik Hijau */}
+                <circle
+                  cx={gp.x}
+                  cy={gp.y}
+                  r={isGrossHovered ? 6 : 4}
+                  fill="#059669"
+                  stroke="#ffffff"
+                  strokeWidth="2"
+                  className="pointer-events-none"
+                />
+                <circle
+                  cx={gp.x}
+                  cy={gp.y}
+                  r="12"
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredDot({ index: i, series: 'gross' })}
+                  onMouseLeave={() => setHoveredDot(null)}
                 />
               </g>
             )
           })}
 
-          {/* Tooltip Mini Mengambang di Samping Titik Pendapatan */}
-          {hoveredPoint && hoveredItem && (
+          {/* Tooltip Mini Mengambang di Samping Titik yang Di-hover */}
+          {activePoint && activeItem && (
             <g
               transform={`translate(${tooltipX}, ${tooltipY})`}
               className="pointer-events-none"
@@ -225,8 +250,8 @@ export const SalesTrendChart = ({
                 width={tooltipWidth}
                 height={tooltipHeight}
                 rx="6"
-                fill="#0f172a"
-                fillOpacity="0.92"
+                fill={hoveredDot?.series === 'gross' ? '#065f46' : '#0369a1'}
+                fillOpacity="0.95"
               />
               <text
                 x={tooltipWidth / 2}

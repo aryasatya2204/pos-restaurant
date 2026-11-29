@@ -36,14 +36,15 @@ class WithdrawalService
 
     public function getWithdrawalsForTenant(int $tenantId): Collection
     {
-        return Withdrawal::where('tenant_id', $tenantId)
+        return Withdrawal::with('approvals')
+            ->where('tenant_id', $tenantId)
             ->orderBy('created_at', 'desc')
             ->get();
     }
 
     public function getAllWithdrawals(?string $status = null): Collection
     {
-        $query = Withdrawal::with('tenant')->orderBy('created_at', 'desc');
+        $query = Withdrawal::with(['tenant', 'approvals'])->orderBy('created_at', 'desc');
 
         if ($status) {
             $query->where('status', $status);
@@ -57,42 +58,37 @@ class WithdrawalService
      */
     public function requestWithdrawal(int $tenantId, string $idempotencyKey, float $amount, string $destinationInfo): Withdrawal
     {
-        // Cek Idempotency Key (Mencegah ajuan ganda)
         $existing = Withdrawal::where('idempotency_key', $idempotencyKey)->first();
         if ($existing) {
             return $existing;
         }
 
-        // Mencegah lebih dari 1 ajuan PENDING per tenant 
         $pendingCount = Withdrawal::where('tenant_id', $tenantId)
             ->where('status', 'PENDING')
             ->count();
 
         if ($pendingCount > 0) {
             throw ValidationException::withMessages([
-                'amount' => ['Anda masih memiliki pengajuan pencairan dana yang berstatus PENDING.']
+                'amount' => ['Anda masih memiliki pengajuan pencairan dana yang berstatus PENDING.'],
             ]);
         }
 
         return DB::transaction(function () use ($tenantId, $idempotencyKey, $amount, $destinationInfo) {
-            // Penguncian Baris Database (SELECT FOR UPDATE) untuk cegah race condition
-            /** @var TenantBalance $balance */
+            /** @var TenantBalance|null $balance */
             $balance = TenantBalance::where('tenant_id', $tenantId)
                 ->lockForUpdate()
                 ->first();
 
-            if (!$balance || (float)$balance->available_balance < $amount) {
+            if (!$balance || (float) $balance->available_balance < $amount) {
                 throw ValidationException::withMessages([
-                    'amount' => ['Saldo tersedia tidak mencukupi untuk melakukan pengajuan pencairan dana.']
+                    'amount' => ['Saldo tersedia tidak mencukupi untuk melakukan pengajuan pencairan dana.'],
                 ]);
             }
 
-            // Pindahkan saldo tersedia ke saldo ditahan
-            $balance->available_balance = (float)$balance->available_balance - $amount;
-            $balance->held_balance = (float)$balance->held_balance + $amount;
+            $balance->available_balance = (float) $balance->available_balance - $amount;
+            $balance->held_balance = (float) $balance->held_balance + $amount;
             $balance->save();
 
-            // Buat record withdrawal
             $withdrawal = Withdrawal::create([
                 'tenant_id' => $tenantId,
                 'amount' => $amount,
@@ -101,17 +97,15 @@ class WithdrawalService
                 'destination_info' => $destinationInfo,
             ]);
 
-            // Catat ke ledger mutasi (WITHDRAWAL_HOLD)
             $this->ledgerService->record(
                 tenantId: $tenantId,
                 entryType: 'WITHDRAWAL_HOLD',
                 amount: $amount,
-                balanceAfter: (float)$balance->available_balance,
+                balanceAfter: (float) $balance->available_balance,
                 referenceType: 'Withdrawal',
                 referenceId: $withdrawal->id
             );
 
-            // Audit Trail
             AuditLogService::log(
                 action: 'REQUEST_WITHDRAWAL',
                 entityType: 'Withdrawal',
@@ -129,7 +123,6 @@ class WithdrawalService
     public function approveWithdrawal(int $adminId, int $withdrawalId): Withdrawal
     {
         return DB::transaction(function () use ($adminId, $withdrawalId) {
-            // Optimistic locking / Conditional update status PENDING -> APPROVED
             $updated = Withdrawal::where('id', $withdrawalId)
                 ->where('status', 'PENDING')
                 ->update(['status' => 'APPROVED']);
@@ -152,51 +145,49 @@ class WithdrawalService
                 entityId: $withdrawal->id
             );
 
-            return $withdrawal;
+            return $withdrawal->load(['tenant', 'approvals']);
         });
     }
 
     /**
-     * Admin Reject Withdrawal (Pelepasan Saldo Ditahan).
+     * Admin Reject Withdrawal (Pelepasan Saldo Ditahan + Alasan Penolakan).
      */
     public function rejectWithdrawal(int $adminId, int $withdrawalId, ?string $reason): Withdrawal
     {
         return DB::transaction(function () use ($adminId, $withdrawalId, $reason) {
             $withdrawal = Withdrawal::where('id', $withdrawalId)
-                ->where('status', 'PENDING')
+                ->whereIn('status', ['PENDING', 'APPROVED'])
                 ->lockForUpdate()
                 ->first();
 
             if (!$withdrawal) {
-                throw new ConflictHttpException('Pengajuan withdrawal tidak dapat ditolak karena status bukan PENDING.');
+                throw new ConflictHttpException('Pengajuan withdrawal tidak dapat ditolak karena status sudah final.');
             }
 
             $withdrawal->status = 'REJECTED';
             $withdrawal->save();
 
-            // Lepas saldo ditahan kembali ke saldo tersedia
             /** @var TenantBalance $balance */
             $balance = TenantBalance::where('tenant_id', $withdrawal->tenant_id)
                 ->lockForUpdate()
                 ->first();
 
-            $balance->held_balance = max(0.00, (float)$balance->held_balance - (float)$withdrawal->amount);
-            $balance->available_balance = (float)$balance->available_balance + (float)$withdrawal->amount;
+            $balance->held_balance = max(0.00, (float) $balance->held_balance - (float) $withdrawal->amount);
+            $balance->available_balance = (float) $balance->available_balance + (float) $withdrawal->amount;
             $balance->save();
 
             WithdrawalApproval::create([
                 'withdrawal_id' => $withdrawal->id,
                 'admin_id' => $adminId,
                 'decision' => 'REJECTED',
-                'reason' => $reason,
+                'reason' => $reason ?: 'Pengajuan ditolak oleh Admin.',
             ]);
 
-            // Ledger WITHDRAWAL_RELEASE
             $this->ledgerService->record(
                 tenantId: $withdrawal->tenant_id,
                 entryType: 'WITHDRAWAL_RELEASE',
-                amount: (float)$withdrawal->amount,
-                balanceAfter: (float)$balance->available_balance,
+                amount: (float) $withdrawal->amount,
+                balanceAfter: (float) $balance->available_balance,
                 referenceType: 'Withdrawal',
                 referenceId: $withdrawal->id
             );
@@ -208,7 +199,7 @@ class WithdrawalService
                 newValue: ['reason' => $reason]
             );
 
-            return $withdrawal;
+            return $withdrawal->load(['tenant', 'approvals']);
         });
     }
 
@@ -231,13 +222,12 @@ class WithdrawalService
             $withdrawal->payment_reference = $paymentReference;
             $withdrawal->save();
 
-            // Potong saldo ditahan (dana keluar permanen)
             /** @var TenantBalance $balance */
             $balance = TenantBalance::where('tenant_id', $withdrawal->tenant_id)
                 ->lockForUpdate()
                 ->first();
 
-            $balance->held_balance = max(0.00, (float)$balance->held_balance - (float)$withdrawal->amount);
+            $balance->held_balance = max(0.00, (float) $balance->held_balance - (float) $withdrawal->amount);
             $balance->save();
 
             WithdrawalApproval::create([
@@ -247,12 +237,11 @@ class WithdrawalService
                 'reason' => "Payment Reference: {$paymentReference}",
             ]);
 
-            // Ledger WITHDRAWAL_PAID
             $this->ledgerService->record(
                 tenantId: $withdrawal->tenant_id,
                 entryType: 'WITHDRAWAL_PAID',
-                amount: (float)$withdrawal->amount,
-                balanceAfter: (float)$balance->available_balance,
+                amount: (float) $withdrawal->amount,
+                balanceAfter: (float) $balance->available_balance,
                 referenceType: 'Withdrawal',
                 referenceId: $withdrawal->id
             );
@@ -264,7 +253,7 @@ class WithdrawalService
                 newValue: ['payment_reference' => $paymentReference]
             );
 
-            return $withdrawal;
+            return $withdrawal->load(['tenant', 'approvals']);
         });
     }
 }

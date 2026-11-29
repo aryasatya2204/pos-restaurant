@@ -12,6 +12,7 @@ export const TenantBalancePage = () => {
   const [activeTab, setActiveTab] = useState('WITHDRAWALS') // WITHDRAWALS | LEDGERS
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [feedback, setFeedback] = useState({ type: '', text: '' })
   const [loading, setLoading] = useState(true)
 
   const refreshAll = useCallback(async () => {
@@ -50,13 +51,32 @@ export const TenantBalancePage = () => {
   const availableBalance = Number(
     balanceData?.available_balance ?? balanceData?.balance ?? 0
   )
+  const heldBalance = Number(balanceData?.held_balance ?? 0)
 
   const handleRequestWithdrawal = async (payload) => {
     setSubmitting(true)
+    setFeedback({ type: '', text: '' })
     try {
       await tenantService.requestWithdrawal(payload)
       setIsModalOpen(false)
+      setFeedback({
+        type: 'success',
+        text: 'Pengajuan pencairan berhasil dikirim dan sedang menunggu persetujuan Admin.',
+      })
       await refreshAll()
+    } catch (err) {
+      const validationErrors = err.response?.data?.errors
+      const firstError = validationErrors
+        ? Object.values(validationErrors).flat()[0]
+        : null
+      setFeedback({
+        type: 'error',
+        text:
+          firstError ||
+          err.response?.data?.message ||
+          'Gagal mengirim pengajuan pencairan dana.',
+      })
+      setIsModalOpen(false)
     } finally {
       setSubmitting(false)
     }
@@ -74,6 +94,18 @@ export const TenantBalancePage = () => {
 
   return (
     <div className="space-y-6">
+      {feedback.text && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-xs font-semibold ${
+            feedback.type === 'error'
+              ? 'border-red-200 bg-red-50 text-red-700'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
       {/* Banner Saldo Tersedia */}
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
         <div>
@@ -90,12 +122,17 @@ export const TenantBalancePage = () => {
           )}
           <p className="mt-1 text-xs text-slate-500">
             Saldo bersih dari transaksi yang telah ditutup (closing) dan siap dicairkan.
+            {heldBalance > 0 && (
+              <span className="ml-2 font-semibold text-amber-700">
+                (Sedang diproses/ditahan: {formatRupiah(heldBalance)})
+              </span>
+            )}
           </p>
         </div>
 
         <button
           type="button"
-          disabled={loading || availableBalance <= 0}
+          disabled={loading || availableBalance < 10000}
           onClick={() => setIsModalOpen(true)}
           className="flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-40"
         >
@@ -143,42 +180,70 @@ export const TenantBalancePage = () => {
                   <th className="px-5 py-3.5 font-bold">Rekening Tujuan</th>
                   <th className="px-5 py-3.5 font-bold text-right">Nominal</th>
                   <th className="px-5 py-3.5 font-bold text-center">Status</th>
+                  <th className="px-5 py-3.5 font-bold">Keterangan / Bukti Transfer</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
-                  <TableSkeletonRows rows={5} cols={4} />
+                  <TableSkeletonRows rows={5} cols={5} />
                 ) : withdrawals.length === 0 ? (
                   <tr>
-                    <td colSpan="4" className="py-12 text-center text-slate-400">
+                    <td colSpan="5" className="py-12 text-center text-slate-400">
                       Belum ada riwayat pengajuan pencairan.
                     </td>
                   </tr>
                 ) : (
-                  withdrawals.map((wd) => (
-                    <tr key={wd.id} className="hover:bg-slate-50">
-                      <td className="px-5 py-3.5 text-slate-600">
-                        {wd.created_at
-                          ? new Date(wd.created_at).toLocaleString('id-ID')
-                          : '-'}
-                      </td>
-                      <td className="px-5 py-3.5 font-semibold text-slate-800">
-                        {wd.bank_account || '-'}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-bold text-slate-900">
-                        {formatRupiah(wd.amount)}
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusBadge(
-                            wd.status
-                          )}`}
-                        >
-                          {wd.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                  withdrawals.map((wd) => {
+                    const rejectedReason =
+                      wd.rejection_reason ||
+                      wd.approvals?.find((a) => a.decision === 'REJECTED')?.reason
+                    return (
+                      <tr key={wd.id} className="hover:bg-slate-50">
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {wd.created_at
+                            ? new Date(wd.created_at).toLocaleString('id-ID')
+                            : '-'}
+                        </td>
+                        <td className="px-5 py-3.5 font-semibold text-slate-800">
+                          {wd.destination_info || wd.bank_account || '-'}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-bold text-slate-900">
+                          {formatRupiah(wd.amount)}
+                        </td>
+                        <td className="px-5 py-3.5 text-center">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusBadge(
+                              wd.status
+                            )}`}
+                          >
+                            {wd.status}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-slate-600">
+                          {wd.status === 'COMPLETED' && (
+                            <span className="font-mono text-[11px] font-semibold text-emerald-700">
+                              Ref Transfer: {wd.payment_reference || '-'}
+                            </span>
+                          )}
+                          {wd.status === 'REJECTED' && (
+                            <span className="text-[11px] font-semibold text-red-600">
+                              Alasan: {rejectedReason || 'Ditolak oleh Admin'}
+                            </span>
+                          )}
+                          {wd.status === 'APPROVED' && (
+                            <span className="text-[11px] text-sky-700">
+                              Disetujui, menunggu transfer Admin
+                            </span>
+                          )}
+                          {wd.status === 'PENDING' && (
+                            <span className="text-[11px] text-slate-400">
+                              Menunggu verifikasi Admin
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })
                 )}
               </tbody>
             </table>
@@ -210,7 +275,7 @@ export const TenantBalancePage = () => {
                           : '-'}
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-slate-800">
-                        {lg.description || lg.type}
+                        {lg.description || lg.entry_type || lg.type}
                       </td>
                       <td
                         className={`px-5 py-3.5 text-right font-bold ${
