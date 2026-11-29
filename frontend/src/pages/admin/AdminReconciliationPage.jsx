@@ -9,6 +9,8 @@ import {
   TrendingUp,
   Store,
   Building2,
+  X,
+  AlertTriangle,
 } from 'lucide-react'
 
 const buildLastNDaysSeries = (transactions, days = 15) => {
@@ -46,6 +48,7 @@ export const AdminReconciliationPage = () => {
   const [reconData, setReconData] = useState(null)
   const [transactions, setTransactions] = useState([])
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [isClosingModalOpen, setIsClosingModalOpen] = useState(false)
   const [closing, setClosing] = useState(false)
   const [feedback, setFeedback] = useState({ type: '', text: '' })
 
@@ -118,24 +121,29 @@ export const AdminReconciliationPage = () => {
 
   const trendSeries = useMemo(() => buildLastNDaysSeries(transactions, 15), [transactions])
 
-  const handleTriggerClosing = async () => {
-    if (
-      !window.confirm(
-        `Jalankan proses tutup buku (closing) harian untuk tanggal ${selectedDate}? Saldo bersih akan diposting ke masing-masing ledger tenant.`
-      )
-    ) {
-      return
-    }
+  const formattedSelectedDate = useMemo(() => {
+    if (!selectedDate) return '-'
+    const parsed = new Date(`${selectedDate}T00:00:00`)
+    if (Number.isNaN(parsed.getTime())) return selectedDate
+    return parsed.toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    })
+  }, [selectedDate])
 
+  const handleConfirmClosing = async () => {
     setClosing(true)
     try {
       await adminService.triggerClosing(selectedDate)
+      setIsClosingModalOpen(false)
       setFeedback({
         type: 'success',
-        text: `Closing harian tanggal ${selectedDate} berhasil dieksekusi dan saldo ledger tenant telah diperbarui.`,
+        text: `Closing harian tanggal ${formattedSelectedDate} berhasil dieksekusi dan saldo ledger tenant telah diperbarui.`,
       })
       await loadData(selectedDate)
     } catch (err) {
+      setIsClosingModalOpen(false)
       setFeedback({
         type: 'error',
         text: err.response?.data?.message || 'Gagal menjalankan proses closing harian.',
@@ -184,7 +192,7 @@ export const AdminReconciliationPage = () => {
           <button
             type="button"
             disabled={closing}
-            onClick={handleTriggerClosing}
+            onClick={() => setIsClosingModalOpen(true)}
             className="flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50"
           >
             <Lock className="h-3.5 w-3.5" />
@@ -244,7 +252,10 @@ export const AdminReconciliationPage = () => {
           <h3 className="text-sm font-bold text-slate-900 mb-2">
             Tren Omset & Pendapatan (15 Hari Terakhir)
           </h3>
-          <SalesTrendChart data={trendSeries} />
+          <SalesTrendChart
+            data={trendSeries}
+            secondaryLabel="Total Pendapatan Restoran"
+          />
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
@@ -331,6 +342,108 @@ export const AdminReconciliationPage = () => {
           </table>
         </div>
       </div>
+
+      {/* Modal Konfirmasi Tutup Buku Harian */}
+      {isClosingModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="closing-modal-title"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-6 py-4">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                  <Lock className="h-4 w-4" />
+                </div>
+                <h3 id="closing-modal-title" className="text-sm font-bold text-slate-900">
+                  Konfirmasi Tutup Buku Harian
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                disabled={closing}
+                onClick={() => setIsClosingModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-200 disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-6 text-xs">
+              <p className="leading-relaxed text-slate-600">
+                Anda akan menutup buku harian hingga tanggal{' '}
+                <span className="font-bold text-slate-900">{formattedSelectedDate}</span>. Saldo
+                pendapatan bersih berstatus <span className="font-semibold">OPEN</span> akan
+                diposting ke saldo tersedia masing-masing tenant.
+              </p>
+
+              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Tanggal Acuan</span>
+                  <span className="font-bold text-slate-800">{formattedSelectedDate}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Total Omset</span>
+                  <span className="font-bold text-slate-900">
+                    {formatRupiah(summary.totalOmset)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Hak Tenant (Posting Saldo)</span>
+                  <span className="font-extrabold text-emerald-700">
+                    {formatRupiah(summary.totalTenant)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-slate-200 pt-2">
+                  <span className="text-slate-500">Status Rekonsiliasi</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      summary.isBalanced
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-red-100 text-red-700'
+                    }`}
+                  >
+                    {summary.isBalanced ? 'Balanced' : 'Selisih'}
+                  </span>
+                </div>
+              </div>
+
+              {!summary.isBalanced && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <span>
+                    Terdapat selisih perhitungan antara total omset dan pembagian hasil. Pastikan
+                    data transaksi sudah sesuai sebelum melanjutkan.
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={closing}
+                  onClick={() => setIsClosingModalOpen(false)}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={closing}
+                  onClick={handleConfirmClosing}
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>{closing ? 'Memproses Closing...' : 'Ya, Eksekusi Closing'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
