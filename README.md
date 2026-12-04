@@ -1,4 +1,3 @@
-```markdown
 # Multi-Tenant Restaurant & Food Court POS System
 
 ![Laravel](https://img.shields.io/badge/Backend-Laravel_REST_API-FF2D20?style=flat-square&logo=laravel&logoColor=white)
@@ -104,10 +103,6 @@ pos-restaurant/
     │   └── utils/                    # Currency formatter & idempotency key generator
     └── vercel.json                   # Vercel SPA routing configuration
 
-```
-
----
-
 ## Core Financial & Database Domain
 
 The relational schema models end-to-end financial traceability from point-of-sale checkout to merchant payout:
@@ -122,7 +117,7 @@ The relational schema models end-to-end financial traceability from point-of-sal
 ## API Overview (`/api/v1`)
 
 | Domain | Scope / Access | Key Capabilities |
-| --- | --- | --- |
+| :--- | :--- | :--- |
 | **System & Auth** | Public / Authenticated | Health check (`HealthCheckController`), JWT login, token refresh, profile (`AuthController`) |
 | **POS & Catalog** | Cashier / Authenticated | Active product listing (`ProductController`), order creation, payment settlement, order history (`TransactionController`) |
 | **Tenant Portal** | `tenant` + `EnsureTenantScope` | Menu CRUD (`ProductManagementController`), balance & ledger history (`TenantBalanceController`), KPI summary (`TenantPerformanceController`), payout requests (`TenantWithdrawalController`) |
@@ -133,10 +128,9 @@ The relational schema models end-to-end financial traceability from point-of-sal
 ## Getting Started
 
 ### Prerequisites
-
-* **PHP** >= 8.2 & **Composer**
-* **Node.js** >= 18.x & **npm**
-* **Relational Database** (PostgreSQL or MySQL)
+* PHP >= 8.2 & Composer
+* Node.js >= 18.x & npm
+* Relational Database (PostgreSQL or MySQL)
 
 ### 1. Backend Setup
 
@@ -151,8 +145,6 @@ cp .env.example .env
 php artisan key:generate
 php artisan jwt:secret
 
-```
-
 Update `.env` with your database credentials (`DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), then run migrations and seeders:
 
 ```bash
@@ -161,14 +153,12 @@ php artisan migrate --seed
 
 # Start the local API server
 php artisan serve
-
 ```
 
 *(Optional)* Start the queue worker if running daily closing jobs asynchronously:
 
 ```bash
 php artisan queue:work
-
 ```
 
 ### 2. Frontend Setup
@@ -181,7 +171,6 @@ npm install
 
 # Start the Vite development server
 npm run dev
-
 ```
 
 Ensure the API base URL in `frontend/src/config/constants.js` (or your `.env` Vite variable) points to your running Laravel backend (e.g., `http://localhost:8000/api/v1`).
@@ -191,7 +180,6 @@ Ensure the API base URL in `frontend/src/config/constants.js` (or your `.env` Vi
 ## Scheduled Operations & Testing
 
 ### Artisan Financial Commands
-
 Run manual or cron-scheduled financial operations from `backend/`:
 
 ```bash
@@ -200,7 +188,6 @@ php artisan app:run-daily-closing
 
 # Execute financial reconciliation across transactions, ledgers, and balances
 php artisan app:run-financial-reconciliation
-
 ```
 
 ### Running Tests
@@ -208,7 +195,6 @@ php artisan app:run-financial-reconciliation
 ```bash
 cd backend
 php artisan test
-
 ```
 
 ---
@@ -216,19 +202,10 @@ php artisan test
 ## Deployment
 
 * **Backend (Docker):**
-```bash
-cd backend
-docker build -t pos-restaurant-backend .
-docker run -p 8000:8000 --env-file .env pos-restaurant-backend
-
-```
-
-
+  ```bash
+  cd backend
+  docker build -t pos-restaurant-backend .
+  docker run -p 8000:8000 --env-file .env pos-restaurant-backend
+  ```
 * **Frontend (Vercel):**
-Connect the `frontend/` directory to Vercel. SPA client-side routing fallback is pre-configured in `frontend/vercel.json`.
-
-```
-
-Struktur dan detail teknis dalam `README.md` di atas disusun langsung berdasarkan arsitektur backend Laravel (`API/V1`), skema migrasi database, service finansial, serta komponen frontend React (Vite) pada repositori `aryasatya2204/pos-restaurant`[cite: 1].
-
-```
+  Connect the `frontend/` directory to Vercel. SPA client-side routing fallback is pre-configured in `frontend/vercel.json`.
