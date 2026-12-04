@@ -1,4 +1,4 @@
-# Multi-Tenant Restaurant & Food Court POS System
+# Sistem POS Restoran & Food Court Multi-Tenant
 
 ![Laravel](https://img.shields.io/badge/Backend-Laravel_REST_API-FF2D20?style=flat-square&logo=laravel&logoColor=white)
 ![React](https://img.shields.io/badge/Frontend-React_%2B_Vite-61DAFB?style=flat-square&logo=react&logoColor=black)
@@ -6,82 +6,82 @@
 ![Docker](https://img.shields.io/badge/Container-Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
 
-A full-stack, multi-tenant **Point of Sale (POS) and Financial Settlement Platform** engineered for restaurants, food courts, and multi-vendor culinary spaces. Built with a decoupled **Laravel REST API (`v1`)** backend and a **React (Vite)** single-page application frontend, the system unifies front-of-house cashier operations with automated revenue splitting, deduction pipelines, double-entry tenant balance ledgers, multi-stage withdrawal approvals, and daily financial reconciliation.
+Platform **Point of Sale (POS) dan Penyelesaian Keuangan (Financial Settlement)** *full-stack* multi-tenant yang dirancang untuk restoran, *food court*, dan pusat kuliner multi-vendor. Dibangun dengan arsitektur terpisah (*decoupled*) menggunakan **Laravel REST API (`v1`)** sebagai backend dan **React (Vite)** *single-page application* (SPA) sebagai frontend, sistem ini menyatukan operasional kasir di bagian depan (*front-of-house*) dengan pembagian pendapatan otomatis, alur pemotongan (*deduction pipelines*), buku besar saldo tenant berbasis *double-entry*, persetujuan penarikan dana bertingkat, serta rekonsiliasi keuangan harian.
 
 ---
 
-## Key Features
+## Fitur Utama
 
-### 1. Cashier POS Terminal (`Cashier` Role)
-* **Order & Table Management:** Supports dine-in table assignments, delivery order metadata, and multi-tenant product catalog browsing in a unified checkout flow.
-* **Hold & Resume Orders:** Park active customer orders in the Held Orders sidebar and resume them seamlessly without losing cart state.
-* **Billing & Receipt Lifecycle:** Generate **Pre-Bills** (`PreBillModal`) for customer review prior to payment, process settlements (`PaymentModal`), and issue **Official Receipts** (`OfficialReceiptModal`).
-* **Transaction Safety:** Client-side idempotency key generation (`utils/idempotency.js`) paired with backend validation prevents duplicate transaction submissions during network retries.
+### 1. Terminal POS Kasir (Peran `Cashier`)
+* **Manajemen Pesanan & Meja:** Mendukung penetapan nomor meja (*dine-in*), metadata pesanan pesan-antar (*delivery*), serta penelusuran katalog produk multi-tenant dalam satu alur *checkout* terpadu.
+* **Tahan & Lanjutkan Pesanan (*Hold & Resume*):** Menyimpan sementara pesanan pelanggan yang sedang aktif di sidebar *Held Orders* dan melanjutkannya kembali tanpa kehilangan status keranjang belanja.
+* **Siklus Tagihan & Struk:** Membuat **Pre-Bill** (`PreBillModal`) untuk ditinjau pelanggan sebelum pembayaran, memproses pelunasan (`PaymentModal`), dan menerbitkan **Struk Resmi** (`OfficialReceiptModal`).
+* **Keamanan Transaksi:** Pembuatan *idempotency key* di sisi klien (`utils/idempotency.js`) yang dipadukan dengan validasi backend untuk mencegah duplikasi pengiriman transaksi saat terjadi percobaan ulang jaringan (*network retries*).
 
-### 2. Tenant Merchant Portal (`Tenant` Role)
-* **Menu & Product Management:** Full CRUD operations for tenant-scoped menu items, pricing, and availability.
-* **Sales & Performance Analytics:** Interactive revenue trend visualizations (`SalesTrendChart`), daily summary breakdowns, and target achievement tracking.
-* **Transparent Balance Ledger:** Real-time visibility into gross sales, commission splits, rule-based deductions, and net available balance (`TenantBalanceLedger`).
-* **Self-Service Withdrawals:** Submit payout requests directly from available tenant balances and track approval/disbursement statuses.
+### 2. Portal Merchant Tenant (Peran `Tenant`)
+* **Manajemen Menu & Produk:** Operasi CRUD lengkap untuk item menu, harga, dan ketersediaan produk yang terisolasi per masing-masing tenant.
+* **Analitik Penjualan & Performa:** Visualisasi tren pendapatan interaktif (`SalesTrendChart`), rincian ringkasan harian, serta pelacakan pencapaian target penjualan.
+* **Buku Besar Saldo Transparan:** Visibilitas *real-time* atas penjualan kotor (*gross sales*), pembagian komisi, potongan berbasis aturan, dan saldo bersih yang tersedia (`TenantBalanceLedger`).
+* **Penarikan Dana Mandiri (*Self-Service Withdrawals*):** Mengajukan permintaan pencairan dana langsung dari saldo tenant yang tersedia serta memantau status persetujuan dan pencairannya.
 
-### 3. Administrative & Financial Governance (`Admin` Role)
-* **Tenant Onboarding & Lifecycle:** Create, configure, activate/deactivate, and manage merchant tenants and their associated user accounts.
-* **Dynamic Commission & Deduction Engine:**
-  * Configure per-tenant commission schemes (`TenantCommissionScheme`) to automatically split revenue between the central restaurant operator and individual tenants (`RevenueSplitCalculator`).
-  * Define modular deduction rules (`DeductionRule` & `DeductionPipeline`) for operational fees, utilities, or platform charges.
-* **Multi-Stage Withdrawal Workflow:** Review, approve/reject, and mark tenant withdrawal requests as completed with full approval history (`WithdrawalApproval`).
-* **Target Setting & Tenant Ranking:** Set periodic sales targets (`TenantTarget`) and evaluate merchant performance rankings (`PerformanceEvaluator`).
-* **Financial Reconciliation & Audit Trail:** Run system-wide financial reconciliations and inspect immutable audit logs (`AuditLog`) across all administrative and financial actions.
+### 3. Tata Kelola Administrasi & Keuangan (Peran `Admin`)
+* **Onboarding & Siklus Hidup Tenant:** Membuat, mengonfigurasi, mengaktifkan/menonaktifkan, dan mengelola merchant tenant beserta akun pengguna terkait.
+* **Mesin Komisi & Pemotongan Dinamis:**
+  * Mengatur skema komisi per tenant (`TenantCommissionScheme`) untuk membagi pendapatan secara otomatis antara pengelola utama restoran dan masing-masing tenant (`RevenueSplitCalculator`).
+  * Mendefinisikan aturan pemotongan modular (`DeductionRule` & `DeductionPipeline`) untuk biaya operasional, utilitas, atau biaya platform.
+* **Alur Kerja Penarikan Bertingkat:** Meninjau, menyetujui/menolak, dan menandai permintaan penarikan dana tenant sebagai selesai dengan riwayat persetujuan lengkap (`WithdrawalApproval`).
+* **Penetapan Target & Pemeringkatan Tenant:** Menetapkan target penjualan berkala (`TenantTarget`) dan mengevaluasi peringkat performa merchant (`PerformanceEvaluator`).
+* **Rekonsiliasi Keuangan & Jejak Audit:** Menjalankan rekonsiliasi keuangan di seluruh sistem dan memeriksa log audit yang tidak dapat diubah (`AuditLog`) untuk seluruh aktivitas administratif dan finansial.
 
 ---
 
-## System Architecture & Tech Stack
+## Arsitektur Sistem & Tech Stack
 
 ### Backend (`backend/`)
 * **Framework:** Laravel (RESTful API `/api/v1`)
-* **Authentication & Security:**
-  * Stateless JWT Authentication (`JwtMiddleware`, `config/jwt.php`)
-  * Role-Based Access Control (`RoleMiddleware`) & Tenant Data Isolation (`EnsureTenantScope`)
-  * Hardened HTTP responses via `SecurityHeadersMiddleware`
-* **Architecture Pattern:** Layered Service-Oriented Architecture separating `FormRequests` (validation), `Controllers` (HTTP orchestration), `Services` (business & financial logic), `Jobs` (asynchronous processing), and `API Resources` (response transformation).
-* **Automated Financial Jobs & CLI:**
-  * `RunDailyClosing` (`ProcessDailyClosingJob` / `DailyClosingService`) for end-of-day summary aggregation.
-  * `RunFinancialReconciliation` (`FinancialReconciliationService`) for verifying ledger integrity against transaction settlements.
+* **Autentikasi & Keamanan:**
+  * Autentikasi JWT *stateless* (`JwtMiddleware`, `config/jwt.php`)
+  * *Role-Based Access Control* (`RoleMiddleware`) & Isolasi Data Tenant (`EnsureTenantScope`)
+  * Pengamanan respons HTTP melalui `SecurityHeadersMiddleware`
+* **Pola Arsitektur:** *Layered Service-Oriented Architecture* yang memisahkan `FormRequests` (validasi), `Controllers` (orkestrasi HTTP), `Services` (logika bisnis & keuangan), `Jobs` (pemrosesan asinkron), dan `API Resources` (transformasi respons).
+* **Job Keuangan Otomatis & CLI:**
+  * `RunDailyClosing` (`ProcessDailyClosingJob` / `DailyClosingService`) untuk agregasi ringkasan tutup buku akhir hari.
+  * `RunFinancialReconciliation` (`FinancialReconciliationService`) untuk memverifikasi integritas buku besar terhadap penyelesaian transaksi.
 
 ### Frontend (`frontend/`)
-* **Framework:** React (JSX) powered by Vite
-* **State & Routing:** React Context API (`AuthProvider`), custom hooks (`useAuth`, `useDocumentTitle`), and role-guarded routing (`ProtectedRoute`) across dedicated layouts (`AdminLayout`, `TenantLayout`, `CashierLayout`).
-* **API & Utilities:** Centralized service modules (`api.js`, `adminService.js`, `tenantService.js`, `cashierService.js`), currency formatting (`currency.js`), and idempotency token helpers (`idempotency.js`).
+* **Framework:** React (JSX) yang ditenagai oleh Vite
+* **State & Routing:** React Context API (`AuthProvider`), *custom hooks* (`useAuth`, `useDocumentTitle`), serta *routing* berbasis peran (`ProtectedRoute`) di seluruh tata letak khusus (`AdminLayout`, `TenantLayout`, `CashierLayout`).
+* **API & Utilitas:** Modul layanan terpusat (`api.js`, `adminService.js`, `tenantService.js`, `cashierService.js`), pemformatan mata uang (`currency.js`), dan helper token idempotensi (`idempotency.js`).
 
-### Infrastructure & Deployment
-* **Backend Containerization:** Production-ready `Dockerfile` and `.dockerignore` for containerized deployment.
-* **Frontend Hosting:** Pre-configured SPA rewrite rules for **Vercel** (`frontend/vercel.json`).
+### Infrastruktur & Deployment
+* **Kontainerisasi Backend:** Konfigurasi `Dockerfile` dan `.dockerignore` siap produksi untuk *deployment* berbasis kontainer.
+* **Hosting Frontend:** Aturan *rewrite* SPA yang telah dikonfigurasi sebelumnya untuk **Vercel** (`frontend/vercel.json`).
 
 ---
 
-## Project Structure
+## Struktur Proyek
 
 ```text
 pos-restaurant/
 ├── backend/                          # Laravel REST API (v1)
 │   ├── app/
-│   │   ├── Console/Commands/         # Artisan commands (DailyClosing, FinancialReconciliation)
+│   │   ├── Console/Commands/         # Perintah Artisan (DailyClosing, FinancialReconciliation)
 │   │   ├── Http/
 │   │   │   ├── Controllers/API/V1/   # Auth, HealthCheck, Product, Transaction, Admin/*, Tenant/*
 │   │   │   ├── Middleware/           # JwtMiddleware, RoleMiddleware, EnsureTenantScope, SecurityHeaders
-│   │   │   ├── Requests/             # FormRequest validation classes by domain
-│   │   │   └── Resources/            # JSON API response transformers
+│   │   │   ├── Requests/             # Kelas validasi FormRequest berdasarkan domain
+│   │   │   └── Resources/            # Transformer respons JSON API
 │   │   ├── Jobs/                     # Background queue jobs (ProcessDailyClosingJob)
-│   │   ├── Models/                   # Eloquent models (Transaction, TenantBalanceLedger, Withdrawal, etc.)
-│   │   └── Services/                 # Core business logic (RevenueSplitCalculator, DeductionPipeline, etc.)
-│   ├── config/                       # App, auth, database, JWT, queue, and cache configs
+│   │   ├── Models/                   # Model Eloquent (Transaction, TenantBalanceLedger, Withdrawal, dll.)
+│   │   └── Services/                 # Logika bisnis inti (RevenueSplitCalculator, DeductionPipeline, dll.)
+│   ├── config/                       # Konfigurasi aplikasi, auth, database, JWT, queue, dan cache
 │   ├── database/
-│   │   ├── migrations/               # Relational schema for POS, ledgers, splits, and withdrawals
+│   │   ├── migrations/               # Skema relasional untuk POS, buku besar, bagi hasil, dan penarikan
 │   │   └── seeders/                  # RoleSeeder, TenantSeeder, UserSeeder, DatabaseSeeder
 │   ├── routes/
-│   │   └── api.php                   # Versioned API endpoints (/api/v1)
-│   ├── tests/                        # Feature and Unit test suites (PHPUnit)
-│   └── Dockerfile                    # Container build definition
+│   │   └── api.php                   # Endpoint API berversi (/api/v1)
+│   ├── tests/                        # Suite pengujian Feature dan Unit (PHPUnit)
+│   └── Dockerfile                    # Definisi build kontainer
 │
 └── frontend/                         # React + Vite SPA
     ├── src/
@@ -99,98 +99,102 @@ pos-restaurant/
     │   │   ├── cashier/              # CashierPOSPage
     │   │   ├── common/               # ProfilePage
     │   │   └── tenant/               # Dashboard, Products, Orders, Balance
-    │   ├── services/                 # Axios/Fetch API clients per role
-    │   └── utils/                    # Currency formatter & idempotency key generator
-    └── vercel.json                   # Vercel SPA routing configuration
-
-## Core Financial & Database Domain
-
-The relational schema models end-to-end financial traceability from point-of-sale checkout to merchant payout:
-
-* **Identity & Multi-Tenancy:** `roles`, `tenants`, `users`, `system_settings`, `audit_logs`
-* **Catalog & POS Checkout:** `products`, `transactions` (supporting table numbers, delivery metadata, and status constraints), `transaction_details`, `payments`
-* **Revenue Allocation & Ledgers:** `tenant_commission_schemes`, `deduction_rules`, `restaurant_revenues`, `deductions`, `tenant_balances`, `tenant_balance_ledgers`
-* **Settlements & Analytics:** `tenant_daily_summaries`, `tenant_targets`, `withdrawals`, `withdrawal_approvals`
+    │   ├── services/                 # Klien API Axios/Fetch per peran
+    │   └── utils/                    # Pemformat mata uang & generator idempotency key
+    └── vercel.json                   # Konfigurasi routing SPA Vercel
+```
 
 ---
 
-## API Overview (`/api/v1`)
+## Domain Inti Keuangan & Database
 
-| Domain | Scope / Access | Key Capabilities |
+Skema relasional memodelkan ketertelusuran keuangan (*financial traceability*) secara menyeluruh dari proses *checkout* di kasir hingga pencairan dana ke merchant:
+
+* **Identitas & Multi-Tenancy:** `roles`, `tenants`, `users`, `system_settings`, `audit_logs`
+* **Katalog & Checkout POS:** `products`, `transactions` (mendukung nomor meja, metadata pesan-antar, dan batasan status), `transaction_details`, `payments`
+* **Alokasi Pendapatan & Buku Besar:** `tenant_commission_schemes`, `deduction_rules`, `restaurant_revenues`, `deductions`, `tenant_balances`, `tenant_balance_ledgers`
+* **Penyelesaian & Analitik:** `tenant_daily_summaries`, `tenant_targets`, `withdrawals`, `withdrawal_approvals`
+
+---
+
+## Ringkasan API (`/api/v1`)
+
+| Domain | Cakupan / Akses | Kapabilitas Utama |
 | :--- | :--- | :--- |
-| **System & Auth** | Public / Authenticated | Health check (`HealthCheckController`), JWT login, token refresh, profile (`AuthController`) |
-| **POS & Catalog** | Cashier / Authenticated | Active product listing (`ProductController`), order creation, payment settlement, order history (`TransactionController`) |
-| **Tenant Portal** | `tenant` + `EnsureTenantScope` | Menu CRUD (`ProductManagementController`), balance & ledger history (`TenantBalanceController`), KPI summary (`TenantPerformanceController`), payout requests (`TenantWithdrawalController`) |
-| **Administration** | `admin` | Tenant CRUD (`TenantManagementController`), commission schemes (`CommissionSchemeController`), deduction rules (`DeductionRuleController`), targets & rankings (`TenantTargetController`, `TenantRankingController`), withdrawal approvals (`AdminWithdrawalController`), reconciliation (`AdminReconciliationController`), audit logs (`AdminAuditLogController`) |
+| **Sistem & Autentikasi** | Publik / Terautentikasi | Pemeriksaan kesehatan sistem (`HealthCheckController`), login JWT, pembaruan token, profil (`AuthController`) |
+| **POS & Katalog** | Kasir / Terautentikasi | Daftar produk aktif (`ProductController`), pembuatan pesanan, pelunasan pembayaran, riwayat pesanan (`TransactionController`) |
+| **Portal Tenant** | `tenant` + `EnsureTenantScope` | CRUD menu (`ProductManagementController`), saldo & riwayat buku besar (`TenantBalanceController`), ringkasan KPI (`TenantPerformanceController`), permintaan pencairan dana (`TenantWithdrawalController`) |
+| **Administrasi** | `admin` | CRUD tenant (`TenantManagementController`), skema komisi (`CommissionSchemeController`), aturan pemotongan (`DeductionRuleController`), target & pemeringkatan (`TenantTargetController`, `TenantRankingController`), persetujuan penarikan (`AdminWithdrawalController`), rekonsiliasi (`AdminReconciliationController`), log audit (`AdminAuditLogController`) |
 
 ---
 
-## Getting Started
+## Panduan Memulai (Getting Started)
 
-### Prerequisites
+### Prasyarat
 * PHP >= 8.2 & Composer
 * Node.js >= 18.x & npm
-* Relational Database (PostgreSQL or MySQL)
+* Database Relasional (PostgreSQL atau MySQL)
 
-### 1. Backend Setup
+### 1. Pengaturan Backend
 
 ```bash
 cd backend
 
-# Install PHP dependencies
+# Instal dependensi PHP
 composer install
 
-# Configure environment variables
+# Konfigurasi variabel lingkungan (environment)
 cp .env.example .env
 php artisan key:generate
 php artisan jwt:secret
+```
 
-Update `.env` with your database credentials (`DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), then run migrations and seeders:
+Perbarui file `.env` dengan kredensial database Anda (`DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), lalu jalankan migrasi dan *seeder*:
 
 ```bash
-# Run database migrations and initial seeders (Roles, Tenants, Users)
+# Jalankan migrasi database dan seeder awal (Roles, Tenants, Users)
 php artisan migrate --seed
 
-# Start the local API server
+# Jalankan server API lokal
 php artisan serve
 ```
 
-*(Optional)* Start the queue worker if running daily closing jobs asynchronously:
+*(Opsional)* Jalankan *queue worker* apabila menjalankan *job* tutup buku harian secara asinkron:
 
 ```bash
 php artisan queue:work
 ```
 
-### 2. Frontend Setup
+### 2. Pengaturan Frontend
 
 ```bash
 cd frontend
 
-# Install JavaScript dependencies
+# Instal dependensi JavaScript
 npm install
 
-# Start the Vite development server
+# Jalankan server pengembangan Vite
 npm run dev
 ```
 
-Ensure the API base URL in `frontend/src/config/constants.js` (or your `.env` Vite variable) points to your running Laravel backend (e.g., `http://localhost:8000/api/v1`).
+Pastikan URL dasar API pada `frontend/src/config/constants.js` (atau variabel `.env` Vite Anda) mengarah ke backend Laravel yang sedang berjalan (contoh: `http://localhost:8000/api/v1`).
 
 ---
 
-## Scheduled Operations & Testing
+## Operasi Terjadwal & Pengujian
 
-### Artisan Financial Commands
-Run manual or cron-scheduled financial operations from `backend/`:
+### Perintah Keuangan Artisan
+Jalankan operasi keuangan secara manual atau terjadwal melalui *cron* dari direktori `backend/`:
 
 ```bash
-# Execute end-of-day closing and generate tenant daily summaries
+# Jalankan tutup buku akhir hari dan buat ringkasan harian tenant
 php artisan app:run-daily-closing
 
-# Execute financial reconciliation across transactions, ledgers, and balances
+# Jalankan rekonsiliasi keuangan di seluruh transaksi, buku besar, dan saldo
 php artisan app:run-financial-reconciliation
 ```
 
-### Running Tests
+### Menjalankan Pengujian (Testing)
 
 ```bash
 cd backend
@@ -208,4 +212,4 @@ php artisan test
   docker run -p 8000:8000 --env-file .env pos-restaurant-backend
   ```
 * **Frontend (Vercel):**
-  Connect the `frontend/` directory to Vercel. SPA client-side routing fallback is pre-configured in `frontend/vercel.json`.
+  Hubungkan direktori `frontend/` ke Vercel. Pengalihan rute (*routing fallback*) sisi klien SPA telah dikonfigurasi sebelumnya di dalam `frontend/vercel.json`.
